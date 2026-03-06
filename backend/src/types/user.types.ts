@@ -11,7 +11,7 @@ export interface User {
   role: UserRole;
   birthYear?: number;
   className?: string;
-  school: string;
+  school?: string;
   phone?: string;
   createdAt: Date;
 }
@@ -23,7 +23,7 @@ export interface RegisterDTO {
   role: UserRole;
   birthYear?: number;
   className?: string;
-  school: string;
+  school?: string;
   phone?: string;
 }
 

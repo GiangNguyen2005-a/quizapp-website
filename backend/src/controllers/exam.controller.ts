@@ -15,8 +15,14 @@ export class ExamController {
 
       if (page !== undefined && limit !== undefined) {
         // Sử dụng pagination với filter
+        const status = req.query.status as string | undefined;
+        if (status && status !== 'active' && status !== 'inactive') {
+          return res.status(400).json({ success: false, message: 'Trạng thái lọc không hợp lệ' });
+        }
+
         const filters = {
           name: req.query.name as string | undefined,
+          status,
         };
 
         const userId = getUserIdFromToken(req);
@@ -140,6 +146,33 @@ export class ExamController {
     try {
       const examData: CreateExamRandomDTO = req.body;
 
+      // Debug: log payload to inspect chapters
+      console.log('CreateRandomExam payload:', {
+        name: examData.name,
+        totalQuestions: examData.totalQuestions,
+        grade: examData.grade,
+        subjectId: examData.subjectId,
+        chapters: examData.chapters,
+        counts: {
+          nhanBiet: examData.nhanBietCount,
+          thongHieu: examData.thongHieuCount,
+          vanDung: examData.vanDungCount,
+          vanDungCao: examData.vanDungCaoCount,
+        },
+      });
+
+      // Validate chapters (nếu có)
+      if (examData.chapters !== undefined && examData.chapters !== null) {
+        if (!Array.isArray(examData.chapters)) {
+          return res.status(400).json({ success: false, message: 'Trường chapters phải là mảng số nguyên dương' });
+        }
+        for (const c of examData.chapters) {
+          if (!Number.isInteger(c) || c <= 0) {
+            return res.status(400).json({ success: false, message: 'Các phần tử trong chapters phải là số nguyên dương' });
+          }
+        }
+      }
+
       const userId = getUserIdFromToken(req);
       if (!userId) {
         return res.status(401).json({
@@ -259,6 +292,60 @@ export class ExamController {
   }
 
   /**
+   * Cập nhật trạng thái đề thi (active/inactive)
+   */
+  async updateExamStatus(req: Request, res: Response) {
+    try {
+      const id = Number.parseInt(req.params.id, 10);
+
+      if (isNaN(id)) {
+        return res.status(400).json({
+          success: false,
+          message: 'ID đề thi không hợp lệ',
+        });
+      }
+
+      const { status } = req.body;
+      if (status !== 'active' && status !== 'inactive') {
+        return res.status(400).json({
+          success: false,
+          message: 'Trạng thái không hợp lệ',
+        });
+      }
+
+      const userId = getUserIdFromToken(req);
+      if (!userId) {
+        return res.status(401).json({
+          success: false,
+          message: 'Bạn cần đăng nhập để cập nhật đề thi',
+        });
+      }
+
+      const exam = await examService.setStatus(id, status, userId);
+
+      if (!exam) {
+        return res.status(404).json({
+          success: false,
+          message: 'Không tìm thấy đề thi',
+        });
+      }
+
+      res.json({
+        success: true,
+        message: 'Cập nhật trạng thái đề thi thành công',
+        data: exam,
+      });
+    } catch (error: any) {
+      console.error('Update exam status error:', error);
+      res.status(500).json({
+        success: false,
+        message: error.message || 'Lỗi server khi cập nhật trạng thái đề thi',
+        error: error.message,
+      });
+    }
+  }
+
+  /**
    * Xóa đề thi
    */
   async deleteExam(req: Request, res: Response) {
@@ -294,6 +381,18 @@ export class ExamController {
       });
     } catch (error: any) {
       console.error('Delete exam error:', error);
+      if (error && error.message && error.message.includes('không thể xóa')) {
+        return res.status(400).json({
+          success: false,
+          message: error.message,
+        });
+      }
+      if (error && error.message && error.message.includes('Không tìm thấy đề thi hoặc bạn không có quyền')) {
+        return res.status(404).json({
+          success: false,
+          message: 'Không tìm thấy đề thi hoặc bạn không có quyền xóa',
+        });
+      }
       res.status(500).json({
         success: false,
         message: 'Lỗi server khi xóa đề thi',

@@ -16,6 +16,7 @@ import {
   Chip,
   Card,
   CardContent,
+  Button,
 } from '@mui/material';
 import { API_ENDPOINTS } from '../constants/api';
 import { ExamCodeWithExam } from '../types/exam.types';
@@ -213,6 +214,11 @@ const ExamCodeDetail: React.FC = () => {
             </Card>
             ))
           )}
+        <Box display="flex" justifyContent="flex-end" mt={3}>
+          <Button variant="contained" color="primary" onClick={() => navigate(-1)}>
+            Đóng
+          </Button>
+        </Box>
         </Paper>
       </Box>
     </Container>

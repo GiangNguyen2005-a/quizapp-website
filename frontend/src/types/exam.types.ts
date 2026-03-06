@@ -7,7 +7,11 @@ export interface Exam {
   maxScore: number; // Tổng điểm tối đa
   createdAt: Date;
   updatedAt: Date;
-}
+  status: 'inactive' | 'active';
+  numberOfCodes?: number;
+  // Số lớp đã được gán đề thi (nếu có)
+  assignedCount?: number;
+} 
 
 export interface ExamQuestion {
   id: number;
@@ -48,6 +52,7 @@ export interface CreateExamRandomDTO {
   numberOfCodes?: number; // Số mã đề cần tạo
   grade?: number | null; // Khối lớp (1-12)
   subjectId?: number | null; // ID môn học
+  chapters?: number[] | null; // Danh sách chương (nếu muốn giới hạn theo chương)
 }
 
 export interface UpdateExamDTO {
@@ -61,6 +66,7 @@ export interface UpdateExamWithQuestionsDTO {
   duration?: number;
   maxScore?: number;
   questions?: CreateExamQuestionDTO[]; // Danh sách câu hỏi mới (thay thế toàn bộ)
+  numberOfCodes?: number; // Nếu set, hệ thống sẽ tạo/xóa mã đề để đạt số lượng này
 }
 
 export interface ExamCode {

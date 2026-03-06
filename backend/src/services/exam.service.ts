@@ -20,7 +20,8 @@ interface ExamRow {
   created_by: number | null;
   created_at: Date;
   updated_at: Date;
-}
+  status: string;
+} 
 
 interface ExamQuestionRow {
   id: number;
@@ -45,10 +46,33 @@ export class ExamService {
 
       for (const examRow of examRows) {
         const questions = await this.getExamQuestions(examRow.id);
+        // Lấy số mã đề của đề thi
+        const codesCountRows = await query<{ count: number }[]>(
+          'SELECT COUNT(*) as count FROM exam_codes WHERE exam_id = ?',
+          [examRow.id]
+        );
+        const numberOfCodes = codesCountRows[0]?.count || 0;
+
         examsWithQuestions.push({
           ...this.mapRowToExam(examRow),
+          numberOfCodes,
           questions,
         });
+      }
+
+      // Lấy số lớp đã gán đề thi cho từng đề (assignedCount)
+      for (let i = 0; i < examsWithQuestions.length; i++) {
+        const er = examsWithQuestions[i];
+        try {
+          const assignedCountRows = await query<{ count: number }[]>(
+            'SELECT COUNT(*) as count FROM class_exams WHERE exam_id = ?',
+            [er.id]
+          );
+          er.assignedCount = assignedCountRows[0]?.count || 0;
+        } catch (e) {
+          console.error('Warning: unable to fetch assigned count for exam', er.id, e);
+          er.assignedCount = 0;
+        }
       }
 
       return examsWithQuestions;
@@ -67,6 +91,7 @@ export class ExamService {
     userId?: number | null,
     filters?: {
       name?: string;
+      status?: string;
     }
   ): Promise<{
     data: ExamWithQuestions[];
@@ -89,6 +114,10 @@ export class ExamService {
         if (filters.name && filters.name.trim()) {
           conditions.push('name LIKE ?');
           params.push(`%${filters.name.trim()}%`);
+        }
+        if (filters.status && (filters.status === 'active' || filters.status === 'inactive')) {
+          conditions.push('status = ?');
+          params.push(filters.status);
         }
       }
 
@@ -116,10 +145,33 @@ export class ExamService {
 
       for (const examRow of examRows) {
         const questions = await this.getExamQuestions(examRow.id);
+        // Lấy số mã đề của đề thi
+        const codesCountRows = await query<{ count: number }[]>(
+          'SELECT COUNT(*) as count FROM exam_codes WHERE exam_id = ?',
+          [examRow.id]
+        );
+        const numberOfCodes = codesCountRows[0]?.count || 0;
+
         examsWithQuestions.push({
           ...this.mapRowToExam(examRow),
+          numberOfCodes,
           questions,
         });
+      }
+
+      // Lấy số lớp đã gán đề thi cho từng đề (assignedCount)
+      for (let i = 0; i < examsWithQuestions.length; i++) {
+        const er = examsWithQuestions[i];
+        try {
+          const assignedCountRows = await query<{ count: number }[]>(
+            'SELECT COUNT(*) as count FROM class_exams WHERE exam_id = ?',
+            [er.id]
+          );
+          er.assignedCount = assignedCountRows[0]?.count || 0;
+        } catch (e) {
+          console.error('Warning: unable to fetch assigned count for exam', er.id, e);
+          er.assignedCount = 0;
+        }
       }
 
       return {
@@ -156,9 +208,22 @@ export class ExamService {
 
       const examRow = results[0];
       const questions = await this.getExamQuestions(id);
+      const codesCountRows = await query<{ count: number }[]>(
+        'SELECT COUNT(*) as count FROM exam_codes WHERE exam_id = ?',
+        [id]
+      );
+      const numberOfCodes = codesCountRows[0]?.count || 0;
+
+      const assignedCountRows = await query<{ count: number }[]>(
+        'SELECT COUNT(*) as count FROM class_exams WHERE exam_id = ?',
+        [id]
+      );
+      const assignedCount = assignedCountRows[0]?.count || 0;
 
       return {
         ...this.mapRowToExam(examRow),
+        numberOfCodes,
+        assignedCount,
         questions,
       };
     } catch (error) {
@@ -195,9 +260,10 @@ export class ExamService {
         0
       );
 
-      if (totalScore > examData.maxScore) {
+      // Tổng điểm các câu hỏi phải bằng tổng điểm đề thi
+      if (Math.abs(totalScore - examData.maxScore) > 1e-6) {
         throw new Error(
-          `Tổng điểm các câu hỏi (${totalScore}) không được vượt quá tổng điểm đề thi (${examData.maxScore})`
+          `Tổng điểm các câu hỏi (${totalScore}) phải bằng tổng điểm đề thi (${examData.maxScore})`
         );
       }
 
@@ -209,10 +275,10 @@ export class ExamService {
         }
       }
 
-      // Insert đề thi
+      // Insert đề thi (mặc định status = 'inactive')
       const examResult = await query<{ insertId: number }>(
-        'INSERT INTO exams (name, duration, max_score, created_by) VALUES (?, ?, ?, ?)',
-        [examData.name.trim(), examData.duration, examData.maxScore, userId || null]
+        'INSERT INTO exams (name, duration, max_score, created_by, status) VALUES (?, ?, ?, ?, ?)',
+        [examData.name.trim(), examData.duration, examData.maxScore, userId || null, 'inactive']
       );
 
       const examId = examResult.insertId;
@@ -290,7 +356,8 @@ export class ExamService {
           QuestionDifficulty.NHAN_BIET,
           examData.nhanBietCount,
           examData.grade,
-          examData.subjectId
+          examData.subjectId,
+          (examData.chapters as number[] | undefined) || null
         );
         if (questions.length < examData.nhanBietCount) {
           throw new Error(
@@ -311,7 +378,8 @@ export class ExamService {
           QuestionDifficulty.THONG_HIEU,
           examData.thongHieuCount,
           examData.grade,
-          examData.subjectId
+          examData.subjectId,
+          (examData.chapters as number[] | undefined) || null
         );
         if (questions.length < examData.thongHieuCount) {
           throw new Error(
@@ -332,7 +400,8 @@ export class ExamService {
           QuestionDifficulty.VAN_DUNG,
           examData.vanDungCount,
           examData.grade,
-          examData.subjectId
+          examData.subjectId,
+          (examData.chapters as number[] | undefined) || null
         );
         if (questions.length < examData.vanDungCount) {
           throw new Error(
@@ -353,7 +422,8 @@ export class ExamService {
           QuestionDifficulty.VAN_DUNG_CAO,
           examData.vanDungCaoCount,
           examData.grade,
-          examData.subjectId
+          examData.subjectId,
+          (examData.chapters as number[] | undefined) || null
         );
         if (questions.length < examData.vanDungCaoCount) {
           throw new Error(
@@ -389,7 +459,8 @@ export class ExamService {
     difficulty: number,
     count: number,
     grade?: number | null,
-    subjectId?: number | null
+    subjectId?: number | null,
+    chapters?: number[] | null
   ): Promise<{ id: number }[]> {
     try {
       // LIMIT không thể dùng như parameter trong prepared statement
@@ -413,6 +484,16 @@ export class ExamService {
         params.push(subjectId);
       }
 
+      if (chapters && Array.isArray(chapters) && chapters.length > 0) {
+        const placeholders = chapters.map(() => '?').join(', ');
+        whereClause += ` AND chapter IN (${placeholders})`;
+        params.push(...chapters);
+      }
+
+      // Debug: log final WHERE clause and params to verify chapter filtering
+      console.log('getRandomQuestionsByDifficulty - whereClause:', whereClause);
+      console.log('getRandomQuestionsByDifficulty - params:', params);
+
       const results = await query<{ id: number }[]>(
         `SELECT id FROM questions 
          ${whereClause}
@@ -432,8 +513,17 @@ export class ExamService {
    */
   async update(id: number, examData: UpdateExamDTO, userId?: number | null): Promise<ExamWithQuestions | null> {
     try {
+      // Lấy đề thi hiện tại để kiểm tra trạng thái
+      const existingExam = await this.findById(id, userId);
+      if (!existingExam) {
+        throw new Error('Không tìm thấy đề thi hoặc bạn không có quyền chỉnh sửa');
+      }
+      if (existingExam.status === 'active') {
+        throw new Error('Không thể chỉnh sửa đề thi đã hoạt động');
+      }
+
       const updates: string[] = [];
-      const values: any[] = [];
+      const values: any[] = []; 
 
       if (examData.name !== undefined) {
         updates.push('name = ?');
@@ -471,6 +561,12 @@ export class ExamService {
 
       await query(`UPDATE exams SET ${updates.join(', ')} ${whereClause}`, values);
 
+      // Nếu có yêu cầu thay đổi số mã đề
+      if ((examData as any).numberOfCodes !== undefined) {
+        const num = Number((examData as any).numberOfCodes);
+        await this.ensureNumberOfCodes(id, num, userId);
+      }
+
       return await this.findById(id, userId);
     } catch (error) {
       console.error('Error updating exam:', error);
@@ -491,6 +587,10 @@ export class ExamService {
       const existingExam = await this.findById(id, userId);
       if (!existingExam) {
         throw new Error('Không tìm thấy đề thi hoặc bạn không có quyền chỉnh sửa');
+      }
+
+      if (existingExam.status === 'active') {
+        throw new Error('Không thể chỉnh sửa đề thi đã hoạt động');
       }
 
       // Cập nhật thông tin đề thi
@@ -514,9 +614,10 @@ export class ExamService {
         // Tính tổng điểm các câu hỏi
         const totalScore = examData.questions.reduce((sum, q) => sum + q.score, 0);
 
-        if (totalScore > currentMaxScore) {
+        // Tổng điểm các câu hỏi phải bằng tổng điểm đề thi
+        if (Math.abs(totalScore - currentMaxScore) > 1e-6) {
           throw new Error(
-            `Tổng điểm các câu hỏi (${totalScore}) không được vượt quá tổng điểm đề thi (${currentMaxScore})`
+            `Tổng điểm các câu hỏi (${totalScore}) phải bằng tổng điểm đề thi (${currentMaxScore})`
           );
         }
 
@@ -542,6 +643,40 @@ export class ExamService {
             [id, examQuestion.questionId, examQuestion.score, i + 1]
           );
         }
+
+        // Sau khi thay đổi câu hỏi, cập nhật lại các mã đề (nếu có)
+        try {
+          const updatedExamQuestions = await this.getExamQuestions(id);
+          const questionIds = updatedExamQuestions.map((eq) => eq.questionId);
+
+          const codes = await query<{ id: number; code: string; question_order: string }[]>(
+            'SELECT id, code FROM exam_codes WHERE exam_id = ?',
+            [id]
+          );
+
+          // Hàm shuffle
+          const shuffle = (arr: number[]) => {
+            const a = [...arr];
+            for (let i = a.length - 1; i > 0; i--) {
+              const j = Math.floor(Math.random() * (i + 1));
+              [a[i], a[j]] = [a[j], a[i]];
+            }
+            return a;
+          };
+
+          for (const c of codes) {
+            const newOrder = shuffle(questionIds);
+            await query('UPDATE exam_codes SET question_order = ? WHERE id = ?', [JSON.stringify(newOrder), c.id]);
+          }
+
+          // Nếu có thay đổi số mã đề trong payload thì điều chỉnh (tạo/xóa)
+          if ((examData as any).numberOfCodes !== undefined) {
+            const num = Number((examData as any).numberOfCodes);
+            await this.ensureNumberOfCodes(id, num, userId);
+          }
+        } catch (e) {
+          console.error('Warning: unable to reconcile exam_codes after updating questions:', e);
+        }
       }
 
       // Lấy lại đề thi đã cập nhật
@@ -563,6 +698,16 @@ export class ExamService {
         if (!existing) {
           throw new Error('Không tìm thấy đề thi hoặc bạn không có quyền xóa');
         }
+      }
+
+      // Không cho xóa nếu đề thi đang được gán vào ít nhất 1 lớp
+      const rows = await query<{ count: number }[]>(
+        'SELECT COUNT(*) as count FROM class_exams WHERE exam_id = ?',
+        [id]
+      );
+      const count = rows[0]?.count || 0;
+      if (count > 0) {
+        throw new Error('Đề thi đã được thêm vào lớp học, không thể xóa');
       }
       
       let queryStr = 'DELETE FROM exams WHERE id = ?';
@@ -623,8 +768,10 @@ export class ExamService {
    * @param examId ID của đề thi
    * @param numberOfCodes Số mã đề cần tạo
    */
-  async createExamCodes(examId: number, numberOfCodes: number): Promise<void> {
+  async createExamCodes(examId: number, numberOfCodes: number, startIndex: number = 1): Promise<void> {
     try {
+      if (numberOfCodes <= 0) return;
+
       // Lấy danh sách question IDs từ đề thi (theo thứ tự)
       const examQuestions = await this.getExamQuestions(examId);
       const questionIds = examQuestions.map((eq) => eq.questionId);
@@ -637,8 +784,8 @@ export class ExamService {
         throw new Error('Đề thi không có câu hỏi');
       }
 
-      // Tạo các mã đề
-      for (let i = 1; i <= numberOfCodes; i++) {
+      // Tạo các mã đề bắt đầu từ startIndex
+      for (let i = startIndex; i < startIndex + numberOfCodes; i++) {
         // Tạo mã đề (MĐ001, MĐ002, ...)
         const code = `MĐ${String(i).padStart(3, '0')}`;
 
@@ -658,15 +805,6 @@ export class ExamService {
           'INSERT INTO exam_codes (exam_id, code, question_order) VALUES (?, ?, ?)',
           [examId, code, questionOrderJson]
         );
-
-        // Verify sau khi insert
-        const verifyResult = await query<any[]>(
-          'SELECT question_order FROM exam_codes WHERE exam_id = ? AND code = ?',
-          [examId, code]
-        );
-        if (verifyResult.length > 0) {
-          console.log(`Verified ${code}:`, verifyResult[0].question_order);
-        }
       }
     } catch (error) {
       console.error('Error creating exam codes:', error);
@@ -686,7 +824,89 @@ export class ExamService {
       createdBy: row.created_by || null,
       createdAt: row.created_at,
       updatedAt: row.updated_at,
+      status: (row.status === 'active' ? 'active' : 'inactive'),
     };
+  }
+
+  /**
+   * Lấy max numeric index của mã đề hiện có (MĐ001 -> 1)
+   */
+  private async getMaxCodeIndex(examId: number): Promise<number> {
+    const rows = await query<{ maxIdx: number }[]>(
+      "SELECT MAX(CAST(SUBSTRING(code, 3) AS UNSIGNED)) as maxIdx FROM exam_codes WHERE exam_id = ?",
+      [examId]
+    );
+    return rows[0]?.maxIdx || 0;
+  }
+
+  /**
+   * Đảm bảo số lượng mã đề của đề thi bằng target (tạo hoặc xóa nếu cần)
+   */
+  async ensureNumberOfCodes(examId: number, target: number, userId?: number | null): Promise<void> {
+    try {
+      if (target < 0) {
+        throw new Error('Số mã đề không hợp lệ');
+      }
+
+      const countRows = await query<{ count: number }[]>(
+        'SELECT COUNT(*) as count FROM exam_codes WHERE exam_id = ?',
+        [examId]
+      );
+      const existing = countRows[0]?.count || 0;
+
+      if (existing === target) return;
+
+      if (target > existing) {
+        const maxIdx = await this.getMaxCodeIndex(examId);
+        const startIndex = maxIdx + 1;
+        await this.createExamCodes(examId, target - existing, startIndex);
+      } else {
+        // Xóa bớt mã đề mới nhất
+        const toDelete = existing - target;
+        // DELETE ... LIMIT is not always safe with subqueries; use subselect wrapper
+        await query(
+          'DELETE FROM exam_codes WHERE id IN (SELECT id FROM (SELECT id FROM exam_codes WHERE exam_id = ? ORDER BY id DESC LIMIT ?) as t) ',
+          [examId, toDelete]
+        );
+      }
+    } catch (error) {
+      console.error('Error ensuring number of exam codes:', error);
+      throw error;
+    }
+  }
+  /**
+   * Cập nhật trạng thái đề thi (active/inactive)
+   */
+  async setStatus(id: number, status: 'active' | 'inactive', userId?: number | null): Promise<ExamWithQuestions | null> {
+    try {
+      if (status !== 'active' && status !== 'inactive') {
+        throw new Error('Status không hợp lệ');
+      }
+
+      // Kiểm tra quyền sở hữu nếu có userId
+      const existing = await this.findById(id, userId);
+      if (!existing) {
+        throw new Error('Không tìm thấy đề thi hoặc bạn không có quyền chỉnh sửa');
+      }
+
+      if (status === 'active' && existing.questions.length === 0) {
+        throw new Error('Không thể kích hoạt đề thi chưa có câu hỏi');
+      }
+
+      let queryStr = 'UPDATE exams SET status = ? WHERE id = ?';
+      const params: any[] = [status, id];
+      if (userId) {
+        queryStr += ' AND created_by = ?';
+        params.push(userId);
+      }
+
+      await query(queryStr, params);
+
+      return await this.findById(id, userId);
+    } catch (error) {
+      console.error('Error setting exam status:', error);
+      throw error;
+    }
   }
 }
 

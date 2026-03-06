@@ -3,7 +3,7 @@ export interface ExamResult {
   userId: number;
   classId: number | null; // ID lớp học
   examCodeId: number | null;
-  examCode: string | null; // Mã đề (ví dụ: MĐ001)
+  examCode: string | { id: number; code: string } | null; // Mã đề (ví dụ: MĐ001) — có thể là chuỗi hoặc đối tượng chi tiết
   examId: number;
   startedAt: Date;
   submittedAt: Date | null;

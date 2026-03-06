@@ -6,7 +6,7 @@ Bảng `migrations` được dùng để **tracking** (theo dõi) các migration
 
 ### Vấn đề không có tracking:
 
-Nếu không có bảng `migrations`, mỗi lần chạy `npm run migrate`:
+Nếu không có bảng `migrations`, mỗi lần chạy `npm.cmd run migrate`:
 - Script sẽ chạy **TẤT CẢ** các file migration
 - Dù migration đã chạy rồi, nó vẫn chạy lại
 - → Gây lỗi: "Table already exists", "Duplicate entry", v.v.

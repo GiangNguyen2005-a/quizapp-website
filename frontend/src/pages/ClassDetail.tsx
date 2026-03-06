@@ -36,11 +36,12 @@ import {
   MenuItem,
   Pagination,
   Stack,
+  Autocomplete,
 } from '@mui/material';
 import DeleteIcon from '@mui/icons-material/Delete';
 import HistoryIcon from '@mui/icons-material/History';
 import AddIcon from '@mui/icons-material/Add';
-import { ClassWithExams } from '../types/class.types';
+import { ClassWithExams, ClassExamWithDates } from '../types/class.types';
 import { ExamWithQuestions } from '../types/exam.types';
 import { QuestionWithAnswers } from '../types/question.types';
 import { API_ENDPOINTS } from '../constants/api';
@@ -105,6 +106,10 @@ const ClassDetail: React.FC = () => {
   const [examStartDate, setExamStartDate] = useState('');
   const [examEndDate, setExamEndDate] = useState('');
   
+  // Dialog state cho xóa đề thi khỏi lớp (xác nhận)
+  const [removeExamDialogOpen, setRemoveExamDialogOpen] = useState(false);
+  const [examToRemove, setExamToRemove] = useState<number | null>(null);
+  
   // State cho editing exam dates
   const [editingExamId, setEditingExamId] = useState<number | null>(null);
   const [editingStartDate, setEditingStartDate] = useState('');
@@ -126,6 +131,8 @@ const ClassDetail: React.FC = () => {
   const [vanDungCaoCount, setVanDungCaoCount] = useState<number>(0);
   const [randomGrade, setRandomGrade] = useState<number | ''>('');
   const [randomSubjectId, setRandomSubjectId] = useState<number | ''>('');
+  const [randomChapters, setRandomChapters] = useState<number[]>([]);
+  const [randomChaptersInput, setRandomChaptersInput] = useState<string>('');
   
   // State cho tab Tự chọn
   const [selectedQuestions, setSelectedQuestions] = useState<
@@ -136,6 +143,8 @@ const ClassDetail: React.FC = () => {
   const [filterSubjectId, setFilterSubjectId] = useState<number | ''>('');
   const [filterGrade, setFilterGrade] = useState<number | ''>('');
   const [filterDifficulty, setFilterDifficulty] = useState<number | ''>('');
+  const [filterChapters, setFilterChapters] = useState<number[]>([]);
+  const [filterChaptersInput, setFilterChaptersInput] = useState<string>('');
   const [questionPage, setQuestionPage] = useState(1);
   const [questionLimit] = useState(10);
   const [questionTotal, setQuestionTotal] = useState(0);
@@ -181,7 +190,7 @@ const ClassDetail: React.FC = () => {
       fetchQuestions();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [createExamDialogOpen, createExamTabValue, questionPage, filterName, filterSubjectId, filterGrade, filterDifficulty]);
+  }, [createExamDialogOpen, createExamTabValue, questionPage, filterName, filterSubjectId, filterGrade, filterDifficulty, filterChapters]);
 
   const fetchQuestions = async () => {
     try {
@@ -197,6 +206,10 @@ const ClassDetail: React.FC = () => {
       }
       if (filterGrade !== '') {
         params.append('grade', filterGrade.toString());
+      }
+      if (filterChapters.length > 0) {
+        // Append multiple chapter params: chapter=1&chapter=2
+        filterChapters.forEach((c) => params.append('chapter', c.toString()));
       }
       if (filterDifficulty !== '') {
         params.append('difficulty', filterDifficulty.toString());
@@ -252,6 +265,7 @@ const ClassDetail: React.FC = () => {
 
       if (response.ok && data.success) {
         const classInfo: ClassWithExams = data.data;
+        
         setClassData(classInfo);
         setClassName(classInfo.name);
         setPassword(classInfo.password);
@@ -377,16 +391,23 @@ const ClassDetail: React.FC = () => {
     }
   };
 
-  const handleRemoveExam = async (examId: number) => {
-    if (!window.confirm('Bạn có chắc chắn muốn xóa đề thi này khỏi lớp học?')) {
-      return;
-    }
+  // Mở dialog xác nhận xóa đề thi khỏi lớp
+  const handleRemoveExamClick = (examId: number) => {
+    setExamToRemove(examId);
+    setRemoveExamDialogOpen(true);
+  };
 
+  // Thực hiện xóa khi người dùng xác nhận
+  const handleConfirmRemoveExam = async () => {
+    if (!examToRemove) return;
     try {
       const response = await apiClient.delete(
-        API_ENDPOINTS.CLASSES_REMOVE_EXAM(Number.parseInt(id!, 10), examId)
+        API_ENDPOINTS.CLASSES_REMOVE_EXAM(Number.parseInt(id!, 10), examToRemove)
       );
       const data = await response.json();
+
+      setRemoveExamDialogOpen(false);
+      setExamToRemove(null);
 
       if (response.ok && data.success) {
         await loadClassData();
@@ -395,12 +416,36 @@ const ClassDetail: React.FC = () => {
         throw new Error(data.message || 'Xóa đề thi thất bại');
       }
     } catch (err: any) {
+      setRemoveExamDialogOpen(false);
+      setExamToRemove(null);
       showError(err.message || 'Xóa đề thi thất bại');
     }
   };
 
   const handleTabChange = (_event: React.SyntheticEvent, newValue: number) => {
     setTabValue(newValue);
+  };
+
+  // Helper: compute exam status based on start/end dates
+  const getExamStatus = (exam: ClassExamWithDates) => {
+    try {
+      if (!exam.startDate || !exam.endDate) {
+        return <Chip label="Không rõ" size="small" />;
+      }
+      // Use the class_exams times (startDate/endDate) to determine student access window
+      const now = new Date();
+      const start = new Date(exam.startDate);
+      const end = new Date(exam.endDate);
+      if (now < start) {
+        return <Chip label="Chưa bắt đầu" size="small" color="info" />;
+      }
+      if (now >= start && now <= end) {
+        return <Chip label="Đang thi" size="small" color="success" />;
+      }
+      return <Chip label="Đã kết thúc" size="small" color="default" />;
+    } catch (e) {
+      return <Chip label="Không rõ" size="small" />;
+    }
   };
 
   if (loading) {
@@ -567,6 +612,7 @@ const ClassDetail: React.FC = () => {
                         <TableCell>Thời gian thi</TableCell>
                         <TableCell>Tổng điểm</TableCell>
                         <TableCell>Số câu hỏi</TableCell>
+                        <TableCell>Trạng thái</TableCell>
                         <TableCell>Bắt đầu</TableCell>
                         <TableCell>Kết thúc</TableCell>
                         <TableCell align="right">Thao tác</TableCell>
@@ -580,6 +626,9 @@ const ClassDetail: React.FC = () => {
                           <TableCell>{exam.duration} phút</TableCell>
                           <TableCell>{exam.maxScore}</TableCell>
                           <TableCell>{exam.questions?.length || 0}</TableCell>
+                          <TableCell>
+                            {getExamStatus(exam)}
+                          </TableCell>
                           <TableCell>
                             {editingExamId === exam.id ? (
                               <TextField
@@ -686,7 +735,7 @@ const ClassDetail: React.FC = () => {
                                 <IconButton
                                   size="small"
                                   color="error"
-                                  onClick={() => handleRemoveExam(exam.id)}
+                                  onClick={() => handleRemoveExamClick(exam.id)}
                                   title="Xóa khỏi lớp"
                                 >
                                   <DeleteIcon />
@@ -786,6 +835,18 @@ const ClassDetail: React.FC = () => {
         </DialogActions>
       </Dialog>
 
+      {/* Dialog xác nhận xóa đề thi khỏi lớp */}
+      <Dialog open={removeExamDialogOpen} onClose={() => setRemoveExamDialogOpen(false)}>
+        <DialogTitle>Xác nhận xóa đề thi</DialogTitle>
+        <DialogContent>
+          <Typography>Bạn có chắc chắn muốn xóa đề thi này khỏi lớp học? Hành động này không thể hoàn tác.</Typography>
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setRemoveExamDialogOpen(false)}>Hủy</Button>
+          <Button onClick={handleConfirmRemoveExam} color="error" variant="contained">Xóa</Button>
+        </DialogActions>
+      </Dialog>
+
       {/* Dialog tạo đề thi */}
       <Dialog
         open={createExamDialogOpen}
@@ -803,6 +864,10 @@ const ClassDetail: React.FC = () => {
           setVanDungCaoCount(0);
           setRandomGrade('');
           setRandomSubjectId('');
+          setRandomChapters([]);
+          setRandomChaptersInput('');
+          setFilterChapters([]);
+          setFilterChaptersInput('');
           setExamStartDate('');
           setExamEndDate('');
           setSelectedQuestions([]);
@@ -951,6 +1016,49 @@ const ClassDetail: React.FC = () => {
                     <MenuItem value={4}>Vận dụng cao</MenuItem>
                   </Select>
                 </FormControl>
+
+                {/* Chọn nhiều Chương (số chương) */}
+                <Autocomplete
+                  multiple
+                  freeSolo
+                  options={[]}
+                  value={filterChapters}
+                  inputValue={filterChaptersInput}
+                  onInputChange={(e, newInput) => setFilterChaptersInput(newInput)}
+                  onChange={(e, newValue) => {
+                    const nums = (newValue as any)
+                      .map((v: any) => Number(v))
+                      .filter((n: number) => !Number.isNaN(n) && n > 0);
+                    setFilterChapters(nums);
+                    setQuestionPage(1);
+                  }}
+                  renderInput={(params) => (
+                    <TextField
+                      {...params}
+                      size="small"
+                      label="Chương"
+                      placeholder="Nhập số chương và Enter (có thể nhiều)"
+                      sx={{ minWidth: 180 }}
+                      inputProps={{
+                        ...params.inputProps,
+                        inputMode: 'numeric',
+                        onKeyDown: (event: React.KeyboardEvent<HTMLInputElement>) => {
+                          if (event.key === 'Enter' && filterChaptersInput) {
+                            event.preventDefault();
+                            const n = Number(filterChaptersInput);
+                            if (!Number.isNaN(n) && n > 0) {
+                              if (!filterChapters.includes(n)) {
+                                setFilterChapters([...filterChapters, n]);
+                                setQuestionPage(1);
+                              }
+                            }
+                            setFilterChaptersInput('');
+                          }
+                        },
+                      }}
+                    />
+                  )}
+                />
               </Box>
 
               {loadingQuestions ? (
@@ -1120,6 +1228,47 @@ const ClassDetail: React.FC = () => {
                     ))}
                   </Select>
                 </FormControl>
+
+                {/* Chọn nhiều Chương (số chương) cho Random */}
+                <Autocomplete
+                  multiple
+                  freeSolo
+                  options={[]}
+                  value={randomChapters}
+                  inputValue={randomChaptersInput}
+                  onInputChange={(e, newInput) => setRandomChaptersInput(newInput)}
+                  onChange={(e, newValue) => {
+                    const nums = (newValue as any)
+                      .map((v: any) => Number(v))
+                      .filter((n: number) => !Number.isNaN(n) && n > 0);
+                    setRandomChapters(nums);
+                  }}
+                  renderInput={(params) => (
+                    <TextField
+                      {...params}
+                      size="small"
+                      label="Chương"
+                      placeholder="Nhập số chương và Enter (có thể nhiều)"
+                      sx={{ minWidth: 220 }}
+                      inputProps={{
+                        ...params.inputProps,
+                        inputMode: 'numeric',
+                        onKeyDown: (event: React.KeyboardEvent<HTMLInputElement>) => {
+                          if (event.key === 'Enter' && randomChaptersInput) {
+                            event.preventDefault();
+                            const n = Number(randomChaptersInput);
+                            if (!Number.isNaN(n) && n > 0) {
+                              if (!randomChapters.includes(n)) {
+                                setRandomChapters([...randomChapters, n]);
+                              }
+                            }
+                            setRandomChaptersInput('');
+                          }
+                        },
+                      }}
+                    />
+                  )}
+                />
               </Box>
               <Typography variant="h6" gutterBottom>
                 Số lượng câu hỏi theo mức độ
@@ -1177,6 +1326,10 @@ const ClassDetail: React.FC = () => {
               setVanDungCaoCount(0);
               setRandomGrade('');
               setRandomSubjectId('');
+              setRandomChapters([]);
+              setRandomChaptersInput('');
+              setFilterChapters([]);
+              setFilterChaptersInput('');
               setExamStartDate('');
               setExamEndDate('');
               setSelectedQuestions([]);
@@ -1211,8 +1364,8 @@ const ClassDetail: React.FC = () => {
                     return;
                   }
                   const totalScore = selectedQuestions.reduce((sum, sq) => sum + sq.score, 0);
-                  if (totalScore > maxScore) {
-                    showError(`Tổng điểm các câu hỏi (${totalScore}) không được vượt quá tổng điểm đề thi (${maxScore})`);
+                  if (Math.abs(totalScore - maxScore) > 1e-6) {
+                    showError(`Tổng điểm các câu hỏi (${totalScore}) phải bằng tổng điểm đề thi (${maxScore})`);
                     setLoadingCreateExam(false);
                     return;
                   }
@@ -1270,6 +1423,7 @@ const ClassDetail: React.FC = () => {
                     vanDungCaoCount,
                     grade: randomGrade === '' ? null : Number(randomGrade),
                     subjectId: randomSubjectId === '' ? null : Number(randomSubjectId),
+                    chapters: randomChapters.length > 0 ? randomChapters : undefined,
                     numberOfCodes: numberOfCodes > 0 ? numberOfCodes : undefined,
                   };
 

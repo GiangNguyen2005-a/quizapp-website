@@ -433,6 +433,13 @@ export class ClassService {
         'INSERT INTO class_exams (class_id, exam_id, start_date, end_date) VALUES (?, ?, ?, ?)',
         [classId, examId, start, end]
       );
+
+      // Đánh dấu đề thi là active (đã được thêm vào lớp)
+      try {
+        await examService.setStatus(examId, 'active', userId);
+      } catch (e) {
+        console.error('Warning: unable to set exam status to active after adding to class:', e);
+      }
     } catch (error) {
       console.error('Error adding exam to class:', error);
       throw error;
@@ -506,6 +513,20 @@ export class ClassService {
 
       if (result.affectedRows === 0) {
         throw new Error('Đề thi không có trong lớp học này');
+      }
+
+      // Nếu đề thi không còn ở bất kỳ lớp nào thì đặt trạng thái là inactive
+      try {
+        const rows = await query<{ count: number }[]>(
+          'SELECT COUNT(*) as count FROM class_exams WHERE exam_id = ?',
+          [examId]
+        );
+        const count = rows[0]?.count || 0;
+        if (count === 0) {
+          await examService.setStatus(examId, 'inactive', userId);
+        }
+      } catch (e) {
+        console.error('Warning: unable to set exam status to inactive after removing from class:', e);
       }
     } catch (error) {
       console.error('Error removing exam from class:', error);

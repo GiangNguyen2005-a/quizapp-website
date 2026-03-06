@@ -71,7 +71,7 @@ const swaggerDefinition: SwaggerDefinition = {
       },
       RegisterDTO: {
         type: 'object',
-        required: ['name', 'email', 'password', 'role', 'school'],
+        required: ['name', 'email', 'password', 'role'],
         properties: {
           name: {
             type: 'string',

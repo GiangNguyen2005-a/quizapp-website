@@ -22,6 +22,7 @@ import {
   Alert,
   CircularProgress,
   Pagination,
+  Button,
 } from '@mui/material';
 import VisibilityIcon from '@mui/icons-material/Visibility';
 import { API_ENDPOINTS } from '../constants/api';
@@ -120,7 +121,7 @@ const ExamRoomHistory: React.FC = () => {
   return (
     <Container maxWidth={false}>
       <Box>
-        <Paper elevation={3} sx={{ padding: 4 }}>
+        <Paper elevation={3} sx={{ padding: 6, maxWidth: '1200px', mx: 'auto', minHeight: '520px' }}>
           <Box display="flex" alignItems="center" gap={2} mb={3}>
             <Typography variant="h4" component="h1" sx={{ color: '#6366f1', fontWeight: 'bold' }}>
               Lịch sử thi
@@ -244,6 +245,12 @@ const ExamRoomHistory: React.FC = () => {
                   />
                 </Box>
               )}
+
+              <Box display="flex" justifyContent="flex-end" mt={3}>
+                <Button variant="contained" color="primary" onClick={() => navigate(-1)}>
+                  Đóng
+                </Button>
+              </Box>
             </>
           )}
         </Paper>

@@ -45,8 +45,8 @@ import Footer from './components/Footer';
 const theme = createTheme({
   palette: {
     primary: {
-      main: '#B2F7E4', // Màu chính (Xanh Bạc Hà - Mint)
-      light: '#D4F9ED', // Màu nhạt hơn
+      main: '#27a37eff', // Màu chính (Xanh Bạc Hà - Mint)
+      light: '#8ce3c9ff', // Màu nhạt hơn
       dark: '#8FE5D1', // Màu đậm hơn
       contrastText: '#1A1A1A', // Màu chữ trên nền primary
     },

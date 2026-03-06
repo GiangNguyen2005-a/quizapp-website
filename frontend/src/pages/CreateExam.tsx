@@ -32,6 +32,7 @@ import {
   FormControlLabel,
   Pagination,
   Stack,
+  Autocomplete,
 } from '@mui/material';
 import DeleteIcon from '@mui/icons-material/Delete';
 import AddIcon from '@mui/icons-material/Add';
@@ -71,6 +72,8 @@ const CreateExam: React.FC = () => {
   const [filterName, setFilterName] = useState('');
   const [filterSubjectId, setFilterSubjectId] = useState<number | ''>('');
   const [filterGrade, setFilterGrade] = useState<number | ''>('');
+  const [filterChapters, setFilterChapters] = useState<number[]>([]);
+  const [filterChaptersInput, setFilterChaptersInput] = useState<string>('');
   const [filterDifficulty, setFilterDifficulty] = useState<number | ''>('');
   const [page, setPage] = useState(1);
   const [limit] = useState(10);
@@ -96,6 +99,8 @@ const CreateExam: React.FC = () => {
   const [vanDungCaoCount, setVanDungCaoCount] = useState<number>(0);
   const [randomGrade, setRandomGrade] = useState<number | ''>('');
   const [randomSubjectId, setRandomSubjectId] = useState<number | ''>('');
+  const [randomChapters, setRandomChapters] = useState<number[]>([]);
+  const [randomChaptersInput, setRandomChaptersInput] = useState<string>('');
 
   // Load danh sách môn học
   useEffect(() => {
@@ -118,7 +123,7 @@ const CreateExam: React.FC = () => {
     if (tabValue === 0) {
       fetchQuestions();
     }
-  }, [tabValue, page, filterName, filterSubjectId, filterGrade, filterDifficulty]);
+  }, [tabValue, page, filterName, filterSubjectId, filterGrade, filterDifficulty, filterChapters]);
 
   const fetchQuestions = async () => {
     try {
@@ -133,6 +138,10 @@ const CreateExam: React.FC = () => {
       }
       if (filterGrade !== '') {
         params.append('grade', filterGrade.toString());
+      }
+      if (filterChapters.length > 0) {
+        // Append multiple chapter params: chapter=1&chapter=2
+        filterChapters.forEach((c) => params.append('chapter', c.toString()));
       }
       if (filterDifficulty !== '') {
         params.append('difficulty', filterDifficulty.toString());
@@ -188,8 +197,8 @@ const CreateExam: React.FC = () => {
       return false;
     }
     const totalScore = selectedQuestions.reduce((sum, sq) => sum + sq.score, 0);
-    if (totalScore > maxScore) {
-      setError(`Tổng điểm các câu hỏi (${totalScore}) không được vượt quá tổng điểm đề thi (${maxScore})`);
+    if (Math.abs(totalScore - maxScore) > 1e-6) {
+      setError(`Tổng điểm các câu hỏi (${totalScore}) phải bằng tổng điểm đề thi (${maxScore})`);
       return false;
     }
     for (const sq of selectedQuestions) {
@@ -271,6 +280,7 @@ const CreateExam: React.FC = () => {
         numberOfCodes: numberOfCodes > 0 ? numberOfCodes : undefined,
         grade: randomGrade === '' ? null : Number(randomGrade),
         subjectId: randomSubjectId === '' ? null : Number(randomSubjectId),
+        chapters: randomChapters.length > 0 ? randomChapters : undefined,
       };
 
       const response = await apiClient.post(`${API_ENDPOINTS.EXAMS}/random`, examData);
@@ -411,6 +421,49 @@ const CreateExam: React.FC = () => {
                     ))}
                   </Select>
                 </FormControl>
+
+                {/* Chọn nhiều Chương (số chương) */}
+                <Autocomplete
+                  multiple
+                  freeSolo
+                  options={[]}
+                  value={filterChapters}
+                  inputValue={filterChaptersInput}
+                  onInputChange={(e, newInput) => setFilterChaptersInput(newInput)}
+                  onChange={(e, newValue) => {
+                    const nums = newValue
+                      .map((v) => Number(v))
+                      .filter((n) => !Number.isNaN(n) && n > 0);
+                    setFilterChapters(nums);
+                    setPage(1);
+                  }}
+                  renderInput={(params) => (
+                    <TextField
+                      {...params}
+                      size="small"
+                      label="Chương"
+                      placeholder="Nhập số chương và Enter (có thể nhiều)"
+                      sx={{ minWidth: 180 }}
+                      inputProps={{
+                        ...params.inputProps,
+                        inputMode: 'numeric',
+                        onKeyDown: (event: React.KeyboardEvent<HTMLInputElement>) => {
+                          if (event.key === 'Enter' && filterChaptersInput) {
+                            event.preventDefault();
+                            const n = Number(filterChaptersInput);
+                            if (!Number.isNaN(n) && n > 0) {
+                              if (!filterChapters.includes(n)) {
+                                setFilterChapters([...filterChapters, n]);
+                                setPage(1);
+                              }
+                            }
+                            setFilterChaptersInput('');
+                          }
+                        },
+                      }}
+                    />
+                  )}
+                />
                 <FormControl size="small" sx={{ minWidth: 150 }}>
                   <InputLabel>Độ khó</InputLabel>
                   <Select
@@ -542,14 +595,24 @@ const CreateExam: React.FC = () => {
               )}
             </Box>
 
-            <Button
-              variant="contained"
-              onClick={handleSubmitManual}
-              disabled={loading}
-              fullWidth
-            >
-              {loading ? <CircularProgress size={24} /> : 'Tạo đề thi'}
-            </Button>
+            <Box display="flex" gap={2}>
+              <Button
+                variant="outlined"
+                onClick={() => navigate(-1)}
+                disabled={loading}
+                sx={{ flex: 1 }}
+              >
+                Hủy
+              </Button>
+              <Button
+                variant="contained"
+                onClick={handleSubmitManual}
+                disabled={loading}
+                sx={{ flex: 1 }}
+              >
+                {loading ? <CircularProgress size={24} /> : 'Tạo đề thi'}
+              </Button>
+            </Box>
           </TabPanel>
 
           {/* Tab 2: Random */}
@@ -569,8 +632,8 @@ const CreateExam: React.FC = () => {
               </Typography>
 
               {/* Chọn khối và môn */}
-              <Box display="flex" gap={2} sx={{ mb: 2 }}>
-                <FormControl fullWidth>
+              <Box sx={{ mb: 3, display: 'flex', gap: 2, flexWrap: 'wrap' }}>
+                <FormControl size="small" sx={{ minWidth: 150 }}>
                   <InputLabel>Khối lớp (tùy chọn)</InputLabel>
                   <Select
                     value={randomGrade}
@@ -585,7 +648,7 @@ const CreateExam: React.FC = () => {
                     ))}
                   </Select>
                 </FormControl>
-                <FormControl fullWidth>
+                <FormControl size="small" sx={{ minWidth: 150 }}>
                   <InputLabel>Môn học (tùy chọn)</InputLabel>
                   <Select
                     value={randomSubjectId}
@@ -600,6 +663,60 @@ const CreateExam: React.FC = () => {
                     ))}
                   </Select>
                 </FormControl>
+
+                {/* Chọn nhiều Chương (số chương) cho Random */}
+                <Autocomplete
+                  multiple
+                  freeSolo
+                  options={[]}
+                  value={randomChapters}
+                  inputValue={randomChaptersInput}
+                  onInputChange={(e, newInput) => setRandomChaptersInput(newInput)}
+                  onChange={(e, newValue) => {
+                    const nums = newValue
+                      .map((v) => Number(v))
+                      .filter((n) => !Number.isNaN(n) && n > 0);
+                    setRandomChapters(nums);
+                  }}
+                  renderInput={(params) => (
+                    <TextField
+                      {...params}
+                      size="small"
+                      label="Chương"
+                      placeholder="Nhập số chương và Enter (có thể nhiều)"
+                      sx={{ minWidth: 180 }}
+                      inputProps={{
+                        ...params.inputProps,
+                        inputMode: 'numeric',
+                        onKeyDown: (event: React.KeyboardEvent<HTMLInputElement>) => {
+                          if (event.key === 'Enter' && randomChaptersInput) {
+                            event.preventDefault();
+                            const n = Number(randomChaptersInput);
+                            if (!Number.isNaN(n) && n > 0) {
+                              if (!randomChapters.includes(n)) {
+                                setRandomChapters([...randomChapters, n]);
+                              }
+                            }
+                            setRandomChaptersInput('');
+                          }
+                        },
+                      }}
+                    />
+                  )}
+                />
+
+                <Button
+                  variant="outlined"
+                  onClick={() => {
+                    setRandomGrade('');
+                    setRandomSubjectId('');
+                    setRandomChapters([]);
+                    setRandomChaptersInput('');
+                  }}
+                  sx={{ height: '40px' }}
+                >
+                  Xóa bộ lọc
+                </Button>
               </Box>
               <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
                 Nếu chọn khối và/hoặc môn, hệ thống sẽ chỉ lấy câu hỏi trong khối và môn đó
@@ -645,14 +762,24 @@ const CreateExam: React.FC = () => {
               </Typography>
             </Box>
 
-            <Button
-              variant="contained"
-              onClick={handleSubmitRandom}
-              disabled={loading}
-              fullWidth
-            >
-              {loading ? <CircularProgress size={24} /> : 'Tạo đề thi random'}
-            </Button>
+            <Box display="flex" gap={2}>
+              <Button
+                variant="outlined"
+                onClick={() => navigate(-1)}
+                disabled={loading}
+                sx={{ flex: 1 }}
+              >
+                Hủy
+              </Button>
+              <Button
+                variant="contained"
+                onClick={handleSubmitRandom}
+                disabled={loading}
+                sx={{ flex: 1 }}
+              >
+                {loading ? <CircularProgress size={24} /> : 'Tạo đề thi random'}
+              </Button>
+            </Box>
           </TabPanel>
         </Paper>
       </Box>

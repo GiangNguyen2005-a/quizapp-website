@@ -20,8 +20,11 @@ export interface Question {
   difficulty: number; // 1-4
   grade: number | null; // Khối lớp (1-12)
   subjectId: number | null; // ID môn học
+  chapter?: number | null; // Chương (số chương, nếu có)
   createdAt: string;
-}
+  // Số đề thi đã gán câu hỏi (nếu có)
+  assignedCount?: number;
+} 
 
 export interface QuestionWithAnswers extends Question {
   answers: Answer[];
@@ -33,6 +36,7 @@ export interface CreateQuestionDTO {
   difficulty: number; // 1-4
   grade?: number | null; // Khối lớp (1-12)
   subjectId?: number | null; // ID môn học
+  chapter?: number | null; // Chương (số chương, nếu có)
   answers: CreateAnswerDTO[];
 }
 
@@ -47,7 +51,8 @@ export interface UpdateQuestionDTO {
   difficulty?: number; // 1-4
   grade?: number | null; // Khối lớp (1-12)
   subjectId?: number | null; // ID môn học
-}
+  chapter?: number | null; // Chương (số chương, nếu có)
+} 
 
 export interface UpdateAnswerDTO {
   content?: string;

@@ -632,7 +632,7 @@ cd QuizziApp
 
 #### Cài đặt tất cả
 ```bash
-npm run install:all
+npm.cmd run install:all
 ```
 
 #### Hoặc cài đặt riêng
@@ -667,7 +667,7 @@ JWT_REFRESH_SECRET=your-refresh-secret-key-change-in-production
 
 ```bash
 cd backend
-npm run migrate
+npm.cmd run migrate
 ```
 
 Migrations sẽ tự động:
@@ -680,20 +680,20 @@ Migrations sẽ tự động:
 
 #### Chạy Backend
 ```bash
-npm run dev:backend
+npm.cmd run dev:backend
 # hoặc
 cd backend
-npm run dev
+npm.cmd run dev
 ```
 
 Backend sẽ chạy tại: **http://localhost:5000**
 
 #### Chạy Frontend
 ```bash
-npm run dev:frontend
+npm.cmd run dev:frontend
 # hoặc
 cd frontend
-npm run dev
+npm.cmd run dev
 ```
 
 Frontend sẽ chạy tại: **http://localhost:3000**

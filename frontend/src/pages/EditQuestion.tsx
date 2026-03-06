@@ -49,6 +49,7 @@ const EditQuestion: React.FC = () => {
   const [difficulty, setDifficulty] = useState<number>(QuestionDifficulty.NHAN_BIET);
   const [grade, setGrade] = useState<number | ''>('');
   const [subjectId, setSubjectId] = useState<number | ''>('');
+  const [chapter, setChapter] = useState<number | ''>('');
   const [subjects, setSubjects] = useState<Subject[]>([]);
   const [answers, setAnswers] = useState<AnswerFormData[]>([]);
   const [error, setError] = useState<string>('');
@@ -82,6 +83,7 @@ const EditQuestion: React.FC = () => {
         setDifficulty(question.difficulty || QuestionDifficulty.NHAN_BIET);
         setGrade(question.grade || '');
         setSubjectId(question.subjectId || '');
+        setChapter(question.chapter || '');
         setAnswers(
           question.answers.map((a) => ({
             id: a.id,
@@ -186,7 +188,12 @@ const EditQuestion: React.FC = () => {
       return false;
     }
 
-    return true;
+    if (chapter !== '' && (Number.isNaN(Number(chapter)) || Number(chapter) <= 0)) {
+      setError('Chương phải là số nguyên dương');
+      return false;
+    }
+
+    return true; 
   };
 
   /**
@@ -210,6 +217,7 @@ const EditQuestion: React.FC = () => {
         difficulty: difficulty,
         grade: grade === '' ? null : Number(grade),
         subjectId: subjectId === '' ? null : Number(subjectId),
+        chapter: chapter === '' ? null : Number(chapter),
       };
 
       const questionResponse = await apiClient.put(`${API_ENDPOINTS.QUESTIONS}/${questionId}`, questionData);
@@ -362,6 +370,21 @@ const EditQuestion: React.FC = () => {
                 ))}
               </Select>
             </FormControl>
+
+            {/* Chương (số chương) */}
+            <TextField
+              fullWidth
+              id="chapter"
+              label="Chương (số)"
+              name="chapter"
+              type="number"
+              value={chapter}
+              onChange={(e) => setChapter(e.target.value === '' ? '' : Number(e.target.value))}
+              sx={{ mb: 3 }}
+              inputProps={{ min: 1 }}
+            />
+
+
 
             <Typography variant="h6" sx={{ mb: 2, fontWeight: 600 }}>
               Đáp án

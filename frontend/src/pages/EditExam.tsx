@@ -40,6 +40,7 @@ const EditExam: React.FC = () => {
   const [examName, setExamName] = useState('');
   const [duration, setDuration] = useState<number>(60);
   const [maxScore, setMaxScore] = useState<number>(100);
+  const [numberOfCodes, setNumberOfCodes] = useState<number>(0);
   const [examQuestions, setExamQuestions] = useState<
     Array<{ examQuestionId?: number; question: QuestionWithAnswers; score: number }>
   >([]);
@@ -47,6 +48,7 @@ const EditExam: React.FC = () => {
   const [loading, setLoading] = useState(false);
   const [loadingData, setLoadingData] = useState(true);
   const [error, setError] = useState('');
+  const [isLocked, setIsLocked] = useState(false); // Nếu đề thi đã hoạt động thì không cho sửa
 
   // Load dữ liệu đề thi
   useEffect(() => {
@@ -78,6 +80,10 @@ const EditExam: React.FC = () => {
             score: eq.score,
           }))
         );
+        // Khóa nếu đề thi đã hoạt động
+        setIsLocked(exam.status === 'active');
+        // Số mã đề
+        setNumberOfCodes(exam.numberOfCodes || 0);
 
         // Load danh sách câu hỏi
         const questionsResponse = await apiClient.get(API_ENDPOINTS.QUESTIONS);
@@ -96,6 +102,10 @@ const EditExam: React.FC = () => {
   }, [examId]);
 
   const handleAddQuestion = (question: QuestionWithAnswers) => {
+    if (isLocked) {
+      setError('Đề thi đã hoạt động, không thể chỉnh sửa');
+      return;
+    }
     if (examQuestions.find((eq) => eq.question.id === question.id)) {
       setError('Câu hỏi này đã có trong đề thi');
       return;
@@ -126,8 +136,8 @@ const EditExam: React.FC = () => {
       return false;
     }
     const totalScore = examQuestions.reduce((sum, eq) => sum + eq.score, 0);
-    if (totalScore > maxScore) {
-      setError(`Tổng điểm các câu hỏi (${totalScore}) không được vượt quá tổng điểm đề thi (${maxScore})`);
+    if (Math.abs(totalScore - maxScore) > 1e-6) {
+      setError(`Tổng điểm các câu hỏi (${totalScore}) phải bằng tổng điểm đề thi (${maxScore})`);
       return false;
     }
     for (const eq of examQuestions) {
@@ -135,6 +145,10 @@ const EditExam: React.FC = () => {
         setError('Mỗi câu hỏi phải có điểm lớn hơn 0');
         return false;
       }
+    }
+    if (numberOfCodes < 0 || !Number.isInteger(numberOfCodes)) {
+      setError('Số mã đề phải là số nguyên >= 0');
+      return false;
     }
     return true;
   };
@@ -155,6 +169,7 @@ const EditExam: React.FC = () => {
           questionId: eq.question.id,
           score: eq.score,
         })),
+        numberOfCodes: numberOfCodes,
       };
 
       const response = await apiClient.put(`${API_ENDPOINTS.EXAMS}/${examId}/questions`, examData);
@@ -198,6 +213,9 @@ const EditExam: React.FC = () => {
             <Typography variant="h4" component="h1" sx={{ color: '#6366f1', fontWeight: 'bold' }}>
               CHỈNH SỬA ĐỀ THI
             </Typography>
+            {isLocked && (
+              <Chip label="Đã hoạt động - không thể chỉnh sửa" color="success" sx={{ ml: 2 }} />
+            )}
           </Box>
 
           {error && (
@@ -215,6 +233,7 @@ const EditExam: React.FC = () => {
               value={examName}
               onChange={(e) => setExamName(e.target.value)}
               sx={{ mb: 2 }}
+              disabled={isLocked}
             />
             <Box display="flex" gap={2}>
               <TextField
@@ -224,6 +243,7 @@ const EditExam: React.FC = () => {
                 value={duration}
                 onChange={(e) => setDuration(Number.parseInt(e.target.value, 10) || 0)}
                 sx={{ flex: 1 }}
+                disabled={isLocked}
               />
               <TextField
                 required
@@ -232,7 +252,16 @@ const EditExam: React.FC = () => {
                 value={maxScore}
                 onChange={(e) => setMaxScore(Number.parseFloat(e.target.value) || 0)}
                 sx={{ flex: 1 }}
+                disabled={isLocked}
               />
+              <TextField
+                label="Số mã đề"
+                type="number"
+                value={numberOfCodes}
+                sx={{ width: 140 }}
+                onChange={(e) => setNumberOfCodes(Math.max(0, Number.parseInt(e.target.value, 10) || 0))}
+                disabled={isLocked}
+              />        
             </Box>
             <Typography variant="body2" color="text.secondary" sx={{ mt: 2 }}>
               Tổng điểm các câu hỏi: {totalScore.toFixed(2)} / {maxScore}
@@ -283,6 +312,7 @@ const EditExam: React.FC = () => {
                             onChange={(e) => handleScoreChange(eq.question.id, Number.parseFloat(e.target.value) || 0)}
                             inputProps={{ min: 0, step: 0.5 }}
                             sx={{ width: 100 }}
+                            disabled={isLocked}
                           />
                         </TableCell>
                         <TableCell align="right">
@@ -290,6 +320,7 @@ const EditExam: React.FC = () => {
                             size="small"
                             color="error"
                             onClick={() => handleRemoveQuestion(eq.question.id)}
+                            disabled={isLocked}
                           >
                             <DeleteIcon />
                           </IconButton>
@@ -347,6 +378,7 @@ const EditExam: React.FC = () => {
                             variant="outlined"
                             startIcon={<AddIcon />}
                             onClick={() => handleAddQuestion(q)}
+                            disabled={isLocked}
                           >
                             Thêm
                           </Button>
@@ -367,10 +399,10 @@ const EditExam: React.FC = () => {
             <Button
               variant="contained"
               onClick={handleSubmit}
-              disabled={loading}
+              disabled={loading || isLocked}
               fullWidth
             >
-              {loading ? <CircularProgress size={24} /> : 'Cập nhật đề thi'}
+              {loading ? <CircularProgress size={24} /> : (isLocked ? 'Đề thi đã khóa' : 'Cập nhật đề thi')}
             </Button>
             <Button
               variant="outlined"

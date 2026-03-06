@@ -15,10 +15,10 @@ export class AuthController {
       const userData: RegisterDTO = req.body;
 
       // Validation
-      if (!userData.name || !userData.email || !userData.password || !userData.school || !userData.role) {
+      if (!userData.name || !userData.email || !userData.password || !userData.role) {
         return res.status(400).json({
           success: false,
-          message: 'Vui lòng điền đầy đủ các trường bắt buộc: Tên, Email, Mật khẩu, Trường, Vai trò'
+          message: 'Vui lòng điền đầy đủ các trường bắt buộc: Tên, Email, Mật khẩu, Vai trò'
         });
       }
 

@@ -39,6 +39,7 @@ import {
   Select,
   FormControl,
   InputLabel,
+  Tooltip,
 } from '@mui/material';
 import EditIcon from '@mui/icons-material/Edit';
 import DeleteIcon from '@mui/icons-material/Delete';
@@ -71,6 +72,7 @@ const QuestionManagement: React.FC = () => {
   const [contentFilter, setContentFilter] = useState<string>('');
   const [subjectFilter, setSubjectFilter] = useState<number | ''>('');
   const [gradeFilter, setGradeFilter] = useState<number | ''>('');
+  const [chapterFilter, setChapterFilter] = useState<number | ''>('');
   const [difficultyFilter, setDifficultyFilter] = useState<number | ''>('');
 
   /**
@@ -93,6 +95,9 @@ const QuestionManagement: React.FC = () => {
       }
       if (gradeFilter !== '') {
         params.append('grade', gradeFilter.toString());
+      }
+      if (chapterFilter !== '') {
+        params.append('chapter', chapterFilter.toString());
       }
       if (difficultyFilter !== '') {
         params.append('difficulty', difficultyFilter.toString());
@@ -165,12 +170,16 @@ const QuestionManagement: React.FC = () => {
   // Load danh sách câu hỏi khi component mount hoặc filters thay đổi
   useEffect(() => {
     setPage(1); // Reset về trang 1 khi filter thay đổi
-  }, [contentFilter, subjectFilter, gradeFilter, difficultyFilter]);
+  }, [contentFilter, subjectFilter, gradeFilter, difficultyFilter, chapterFilter]);
 
   useEffect(() => {
     fetchQuestions();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [page, contentFilter, subjectFilter, gradeFilter, difficultyFilter]);
+  }, [page, contentFilter, subjectFilter, gradeFilter, difficultyFilter, chapterFilter]);
+
+  // Clear filters button should also reset chapter
+  // (the Clear button code was below and uses setContentFilter etc.)
+
 
   useEffect(() => {
     const fetchSubjects = async () => {
@@ -259,6 +268,20 @@ const QuestionManagement: React.FC = () => {
                   </Select>
                 </FormControl>
               </Grid>
+
+              <Grid item xs={12} sm={6} md={2.4}>
+                <TextField
+                  size="small"
+                  type="number"
+                  label="Chương"
+                  value={chapterFilter}
+                  onChange={(e) => setChapterFilter(e.target.value === '' ? '' : Number(e.target.value))}
+                  placeholder="Số chương"
+                  sx={{ width: '100%', '& .MuiInputBase-root': { height: '40px' } }}
+                  inputProps={{ min: 1 }}
+                />
+              </Grid>
+
               <Grid item xs={12} sm={6} md={2.4}>
                 <FormControl size="small" sx={{ width: '100%', '& .MuiInputBase-root': { height: '40px' } }}>
                   <InputLabel>Độ khó</InputLabel>
@@ -275,6 +298,7 @@ const QuestionManagement: React.FC = () => {
                   </Select>
                 </FormControl>
               </Grid>
+
               <Grid item xs={12} sm={6} md={2.4}>
                 <Button
                   fullWidth
@@ -283,6 +307,7 @@ const QuestionManagement: React.FC = () => {
                     setContentFilter('');
                     setSubjectFilter('');
                     setGradeFilter('');
+                    setChapterFilter('');
                     setDifficultyFilter('');
                   }}
                   sx={{ height: '40px' }}
@@ -322,13 +347,14 @@ const QuestionManagement: React.FC = () => {
                     <TableCell>Nội dung câu hỏi</TableCell>
                     <TableCell>Khối</TableCell>
                     <TableCell>Môn</TableCell>
+                    <TableCell>Chương</TableCell>
                     <TableCell>Độ khó</TableCell>
                     <TableCell>Số đáp án</TableCell>
                     <TableCell>Đáp án đúng</TableCell>
                     <TableCell>Hình ảnh</TableCell>
                     <TableCell align="right">Thao tác</TableCell>
                   </TableRow>
-                </TableHead>
+                </TableHead> 
                 <TableBody>
                   {questions.map((question) => {
                     const correctAnswers = question.answers.filter(a => a.isTrue);
@@ -354,6 +380,7 @@ const QuestionManagement: React.FC = () => {
                             ? subjects.find((s) => s.id === question.subjectId)?.name || 'N/A'
                             : 'N/A'}
                         </TableCell>
+                        <TableCell>{question.chapter ? `Chương ${question.chapter}` : 'N/A'}</TableCell>
                         <TableCell>
                           <Chip
                             label={getDifficultyName(question.difficulty || 1)}
@@ -364,7 +391,7 @@ const QuestionManagement: React.FC = () => {
                               fontWeight: 500,
                             }}
                           />
-                        </TableCell>
+                        </TableCell> 
                         <TableCell>{question.answers.length}</TableCell>
                         <TableCell>
                           <Chip
@@ -389,22 +416,34 @@ const QuestionManagement: React.FC = () => {
                           >
                             <VisibilityIcon />
                           </IconButton>
-                          <IconButton
-                            size="small"
-                            color="warning"
-                            onClick={() => navigate(`/edit-question/${question.id}`)}
-                            title="Chỉnh sửa"
-                          >
-                            <EditIcon />
-                          </IconButton>
-                          <IconButton
-                            size="small"
-                            color="error"
-                            onClick={() => handleDeleteClick(question.id)}
-                            title="Xóa"
-                          >
-                            <DeleteIcon />
-                          </IconButton>
+                            {/* Nếu câu hỏi đã được thêm vào đề thi thì không cho chỉnh sửa / xóa */}
+                          <Tooltip title={question.assignedCount && question.assignedCount > 0 ? 'Câu hỏi đã được thêm vào đề thi, không thể chỉnh sửa hoặc xóa' : 'Chỉnh sửa'}>
+                            <span>
+                              <IconButton
+                                size="small"
+                                color="warning"
+                                onClick={() => navigate(`/edit-question/${question.id}`)}
+                                title={question.assignedCount && question.assignedCount > 0 ? 'Câu hỏi đã được thêm vào đề thi' : 'Chỉnh sửa'}
+                                disabled={!!(question.assignedCount && question.assignedCount > 0)}
+                              >
+                                <EditIcon />
+                              </IconButton>
+                            </span>
+                          </Tooltip>
+
+                          <Tooltip title={question.assignedCount && question.assignedCount > 0 ? 'Câu hỏi đã được thêm vào đề thi, không thể xóa hoặc chỉnh sửa' : 'Xóa'}>
+                            <span>
+                              <IconButton
+                                size="small"
+                                color="error"
+                                onClick={() => handleDeleteClick(question.id)}
+                                title={question.assignedCount && question.assignedCount > 0 ? 'Câu hỏi đã được thêm vào đề thi' : 'Xóa'}
+                                disabled={!!(question.assignedCount && question.assignedCount > 0)}
+                              >
+                                <DeleteIcon />
+                              </IconButton>
+                            </span>
+                          </Tooltip>
                         </TableCell>
                       </TableRow>
                     );

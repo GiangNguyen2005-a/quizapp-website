@@ -10,7 +10,7 @@ interface UserRow {
   role: string;
   birth_year: number | null;
   class_name: string | null;
-  school: string;
+  school: string | null;
   phone: string | null;
   created_at: Date;
 }
@@ -79,7 +79,7 @@ export class UserService {
           userData.role,
           userData.birthYear || null,
           userData.className || null,
-          userData.school,
+          userData.school || null,
           userData.phone || null,
         ]
       );
@@ -174,7 +174,7 @@ export class UserService {
       role: row.role as UserRole,
       birthYear: row.birth_year || undefined,
       className: row.class_name || undefined,
-      school: row.school,
+      school: row.school || undefined,
       phone: row.phone || undefined,
       createdAt: row.created_at,
     };

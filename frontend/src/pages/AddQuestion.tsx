@@ -51,6 +51,7 @@ const AddQuestion: React.FC = () => {
   const [difficulty, setDifficulty] = useState<number>(QuestionDifficulty.NHAN_BIET);
   const [grade, setGrade] = useState<number | ''>('');
   const [subjectId, setSubjectId] = useState<number | ''>('');
+  const [chapter, setChapter] = useState<number | ''>('');
   const [subjects, setSubjects] = useState<Subject[]>([]);
   const [answers, setAnswers] = useState<AnswerFormData[]>([
     { content: '', isTrue: false },
@@ -129,7 +130,13 @@ const AddQuestion: React.FC = () => {
       return false;
     }
 
-    return true;
+    // Nếu nhập chương thì valid phải là số dương
+    if (chapter !== '' && (Number.isNaN(Number(chapter)) || Number(chapter) <= 0)) {
+      setError('Chương phải là số nguyên dương');
+      return false;
+    }
+
+    return true; 
   };
 
   /**
@@ -177,11 +184,12 @@ const AddQuestion: React.FC = () => {
         difficulty: difficulty,
         grade: grade === '' ? null : Number(grade),
         subjectId: subjectId === '' ? null : Number(subjectId),
+        chapter: chapter === '' ? null : Number(chapter),
         answers: answers.map(answer => ({
           content: answer.content.trim(),
           isTrue: answer.isTrue,
         })) as CreateAnswerDTO[],
-      };
+      }; 
 
       // Gọi API tạo câu hỏi
       const response = await apiClient.post(API_ENDPOINTS.QUESTIONS, questionData);
@@ -309,6 +317,19 @@ const AddQuestion: React.FC = () => {
                 ))}
               </Select>
             </FormControl>
+
+            {/* Chương (số chương) */}
+            <TextField
+              fullWidth
+              id="chapter"
+              label="Chương (số)"
+              name="chapter"
+              type="number"
+              value={chapter}
+              onChange={(e) => setChapter(e.target.value === '' ? '' : Number(e.target.value))}
+              sx={{ mb: 3 }}
+              inputProps={{ min: 1 }}
+            />
 
             {/* Danh sách đáp án */}
             <Typography variant="h6" sx={{ mb: 2, fontWeight: 600 }}>

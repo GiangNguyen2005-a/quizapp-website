@@ -15,6 +15,31 @@ export class QuestionController {
 
       if (page !== undefined && limit !== undefined) {
         // Sử dụng pagination với filter
+        // Parse chapter filter: support single, repeated params (chapter=1&chapter=2) or comma-separated (chapter=1,2)
+        let parsedChapter: number | number[] | undefined;
+        const chapterQuery = req.query.chapter;
+        if (chapterQuery !== undefined) {
+          if (Array.isArray(chapterQuery)) {
+            const arr = chapterQuery
+              .map((v) => Number.parseInt(v as string, 10))
+              .filter((n) => !Number.isNaN(n));
+            if (arr.length === 1) parsedChapter = arr[0];
+            else if (arr.length > 1) parsedChapter = arr;
+          } else if (typeof chapterQuery === 'string') {
+            if (chapterQuery.includes(',')) {
+              const arr = chapterQuery
+                .split(',')
+                .map((s) => Number.parseInt(s.trim(), 10))
+                .filter((n) => !Number.isNaN(n));
+              if (arr.length === 1) parsedChapter = arr[0];
+              else if (arr.length > 1) parsedChapter = arr;
+            } else {
+              const n = Number.parseInt(chapterQuery as string, 10);
+              if (!Number.isNaN(n)) parsedChapter = n;
+            }
+          }
+        }
+
         const filters = {
           name: (req.query.content || req.query.name) as string | undefined, // Support both 'content' and 'name' for backward compatibility
           subjectId: req.query.subjectId
@@ -23,6 +48,7 @@ export class QuestionController {
           grade: req.query.grade
             ? Number.parseInt(req.query.grade as string, 10)
             : undefined,
+          chapter: parsedChapter,
           difficulty: req.query.difficulty
             ? Number.parseInt(req.query.difficulty as string, 10)
             : undefined,
@@ -153,6 +179,13 @@ export class QuestionController {
         }
       }
 
+      // Validate chapter (nếu có)
+      if (questionData.chapter !== undefined && questionData.chapter !== null) {
+        if (!Number.isInteger(questionData.chapter) || questionData.chapter <= 0) {
+          return res.status(400).json({ success: false, message: 'Chương phải là số nguyên dương' });
+        }
+      }
+
       const userId = getUserIdFromToken(req);
       if (!userId) {
         return res.status(401).json({
@@ -193,6 +226,13 @@ export class QuestionController {
 
       const questionData: UpdateQuestionDTO = req.body;
 
+      // Validate chapter (nếu có)
+      if (questionData.chapter !== undefined && questionData.chapter !== null) {
+        if (!Number.isInteger(questionData.chapter) || questionData.chapter <= 0) {
+          return res.status(400).json({ success: false, message: 'Chương phải là số nguyên dương' });
+        }
+      }
+
       const userId = getUserIdFromToken(req);
       if (!userId) {
         return res.status(401).json({
@@ -216,6 +256,12 @@ export class QuestionController {
       });
     } catch (error: any) {
       console.error('Update question error:', error);
+      if (error && error.message && error.message.includes('không thể')) {
+        return res.status(400).json({ success: false, message: error.message });
+      }
+      if (error && error.message && error.message.includes('Không tìm thấy câu hỏi hoặc bạn không có quyền')) {
+        return res.status(404).json({ success: false, message: 'Không tìm thấy câu hỏi hoặc bạn không có quyền chỉnh sửa' });
+      }
       res.status(500).json({
         success: false,
         message: 'Lỗi server khi cập nhật câu hỏi',
@@ -260,6 +306,12 @@ export class QuestionController {
       });
     } catch (error: any) {
       console.error('Delete question error:', error);
+      if (error && error.message && error.message.includes('không thể')) {
+        return res.status(400).json({ success: false, message: error.message });
+      }
+      if (error && error.message && error.message.includes('Không tìm thấy câu hỏi hoặc bạn không có quyền')) {
+        return res.status(404).json({ success: false, message: 'Không tìm thấy câu hỏi hoặc bạn không có quyền xóa' });
+      }
       res.status(500).json({
         success: false,
         message: 'Lỗi server khi xóa câu hỏi',

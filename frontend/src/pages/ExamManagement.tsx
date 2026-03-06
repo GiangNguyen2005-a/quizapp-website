@@ -28,6 +28,8 @@ import {
   Stack,
   TextField,
   Grid,
+  MenuItem,
+  Tooltip,
 } from '@mui/material';
 import EditIcon from '@mui/icons-material/Edit';
 import DeleteIcon from '@mui/icons-material/Delete';
@@ -52,6 +54,7 @@ const ExamManagement: React.FC = () => {
   const [total, setTotal] = useState(0);
   const [totalPages, setTotalPages] = useState(0);
   const [nameFilter, setNameFilter] = useState<string>('');
+  const [statusFilter, setStatusFilter] = useState<string>('all');
 
   const fetchExams = async () => {
     try {
@@ -64,6 +67,11 @@ const ExamManagement: React.FC = () => {
       // Thêm filter theo tên đề thi
       if (nameFilter.trim()) {
         params.append('name', nameFilter.trim());
+      }
+
+      // Thêm filter theo trạng thái (nếu không phải 'all')
+      if (statusFilter && statusFilter !== 'all') {
+        params.append('status', statusFilter);
       }
       
       const response = await apiClient.get(`${API_ENDPOINTS.EXAMS}?${params.toString()}`);
@@ -124,6 +132,22 @@ const ExamManagement: React.FC = () => {
     fetchExams();
   }, [page]);
 
+  useEffect(() => {
+    setPage(1);
+    fetchExams();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [statusFilter]);
+
+  // Trigger fetch when nameFilter changes (debounced). Also allow immediate search on Enter.
+  useEffect(() => {
+    setPage(1);
+    const t = setTimeout(() => {
+      fetchExams();
+    }, 350);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [nameFilter]);
+
   return (
     <Container maxWidth={false}>
       <Box>
@@ -156,15 +180,32 @@ const ExamManagement: React.FC = () => {
                   label="Tìm kiếm theo tên đề thi"
                   value={nameFilter}
                   onChange={(e) => setNameFilter(e.target.value)}
+                  onKeyDown={(e) => { if (e.key === 'Enter') { setPage(1); fetchExams(); } }}
                   placeholder="Nhập tên đề thi..."
                   sx={{ width: '100%', '& .MuiInputBase-root': { height: '40px' } }}
                 />
               </Grid>
+
+              <Grid item xs={12} sm={6} md={2.4}>
+                <TextField
+                  select
+                  size="small"
+                  label="Trạng thái"
+                  value={statusFilter}
+                  onChange={(e) => setStatusFilter(e.target.value)}
+                  sx={{ width: '100%', '& .MuiInputBase-root': { height: '40px' } }}
+                >
+                  <MenuItem value="all">Tất cả</MenuItem>
+                  <MenuItem value="active">Đã hoạt động</MenuItem>
+                  <MenuItem value="inactive">Chưa hoạt động</MenuItem>
+                </TextField>
+              </Grid>
+
               <Grid item xs={12} sm={6} md={2.4}>
                 <Button
                   fullWidth
                   variant="outlined"
-                  onClick={() => setNameFilter('')}
+                  onClick={() => { setNameFilter(''); setStatusFilter('all'); setPage(1); fetchExams(); }}
                   sx={{ height: '40px' }}
                 >
                   Xóa bộ lọc
@@ -200,8 +241,7 @@ const ExamManagement: React.FC = () => {
                     <TableCell>Tên đề thi</TableCell>
                     <TableCell>Thời gian (phút)</TableCell>
                     <TableCell>Tổng điểm</TableCell>
-                    <TableCell>Số câu hỏi</TableCell>
-                    <TableCell align="right">Thao tác</TableCell>
+                    <TableCell>Số câu hỏi</TableCell>                    <TableCell>Trạng thái</TableCell>                    <TableCell align="right">Thao tác</TableCell>
                   </TableRow>
                 </TableHead>
                 <TableBody>
@@ -213,6 +253,13 @@ const ExamManagement: React.FC = () => {
                       <TableCell>{exam.maxScore}</TableCell>
                       <TableCell>
                         <Chip label={exam.questions.length} color="primary" size="small" />
+                      </TableCell>
+                      <TableCell>
+                        <Chip
+                          label={exam.status === 'active' ? 'Đã hoạt động' : 'Chưa hoạt động'}
+                          color={exam.status === 'active' ? 'success' : 'default'}
+                          size="small"
+                        />
                       </TableCell>
                       <TableCell align="right">
                         <IconButton
@@ -235,18 +282,24 @@ const ExamManagement: React.FC = () => {
                           size="small"
                           color="warning"
                           onClick={() => navigate(`/teacher/exams/edit/${exam.id}`)}
-                          title="Chỉnh sửa"
+                          title={exam.status === 'active' ? 'Không thể chỉnh sửa đề thi đã hoạt động' : 'Chỉnh sửa'}
+                          disabled={exam.status === 'active'}
                         >
                           <EditIcon />
                         </IconButton>
-                        <IconButton
-                          size="small"
-                          color="error"
-                          onClick={() => handleDeleteClick(exam.id)}
-                          title="Xóa"
-                        >
-                          <DeleteIcon />
-                        </IconButton>
+                        <Tooltip title={exam.assignedCount && exam.assignedCount > 0 ? 'Đề thi đã được thêm vào lớp học, không thể xóa' : 'Xóa'}>
+                          <span>
+                            <IconButton
+                              size="small"
+                              color="error"
+                              onClick={() => handleDeleteClick(exam.id)}
+                              title={exam.assignedCount && exam.assignedCount > 0 ? 'Đề thi đã được thêm vào lớp học, không thể xóa' : 'Xóa'}
+                              disabled={!!(exam.assignedCount && exam.assignedCount > 0)}
+                            >
+                              <DeleteIcon />
+                            </IconButton>
+                          </span>
+                        </Tooltip>
                       </TableCell>
                     </TableRow>
                   ))}

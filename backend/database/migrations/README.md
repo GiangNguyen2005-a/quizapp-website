@@ -29,7 +29,7 @@ mysql -u root -p quizziapp < database/migrations/005_insert_sample_users.sql
 
 ### Cách 2: Sử dụng script migration runner
 ```bash
-npm run migrate
+npm.cmd run migrate
 ```
 
 ## Lưu ý

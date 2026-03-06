@@ -110,7 +110,7 @@ const TopHeader: React.FC = () => {
                 transformOrigin={{ vertical: 'top', horizontal: 'right' }}
               >
                 {isTeacher && <MenuItem onClick={goToDashboard}>Dashboard</MenuItem>}
-                <MenuItem onClick={goToAccount}>Thông tin tài khoản</MenuItem>
+                {isTeacher && <MenuItem onClick={goToAccount}>Thông tin tài khoản</MenuItem>}
                 <MenuItem onClick={handleLogout} sx={{ color: 'error.main' }}>
                   Đăng xuất
                 </MenuItem>

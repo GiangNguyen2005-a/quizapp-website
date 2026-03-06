@@ -9,7 +9,7 @@ dotenv.config();
 const dbConfig = {
   host: process.env.DB_HOST || 'localhost',
   user: process.env.DB_USER || 'root',
-  password: process.env.DB_PASSWORD || '12345',
+  password: process.env.DB_PASSWORD || '123456789',
   database: process.env.DB_NAME || 'quizziapp',
   waitForConnections: true,
   connectionLimit: 10,

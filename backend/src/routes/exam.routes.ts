@@ -123,5 +123,33 @@ router.put('/:id/questions', examController.updateExamWithQuestions.bind(examCon
  */
 router.delete('/:id', examController.deleteExam.bind(examController));
 
+/**
+ * @swagger
+ * /api/exams/{id}/status:
+ *   patch:
+ *     summary: Cập nhật trạng thái đề thi (active / inactive)
+ *     tags: [Exams]
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: integer
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             properties:
+ *               status:
+ *                 type: string
+ *                 enum: [active, inactive]
+ *     responses:
+ *       200:
+ *         description: Cập nhật trạng thái đề thi thành công
+ */
+router.patch('/:id/status', examController.updateExamStatus.bind(examController));
+
 export default router;
 

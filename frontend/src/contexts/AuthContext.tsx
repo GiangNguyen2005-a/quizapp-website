@@ -37,7 +37,7 @@ export interface RegisterData {
   role: 'teacher' | 'student'; // Vai trò: giáo viên hoặc học sinh
   birthYear?: number; // Năm sinh (không bắt buộc)
   className?: string; // Lớp (không bắt buộc)
-  school: string; // Trường (bắt buộc)
+  school?: string; // Trường (không bắt buộc)
   phone?: string; // Số điện thoại (không bắt buộc)
 }
 

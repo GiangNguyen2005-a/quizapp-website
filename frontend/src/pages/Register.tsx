@@ -4,7 +4,7 @@
  * Component này hiển thị form đăng ký với đầy đủ thông tin:
  * - Tên, Email, Mật khẩu (bắt buộc)
  * - Vai trò: Teacher hoặc Student (bắt buộc)
- * - Trường (bắt buộc)
+ * - Trường (không bắt buộc)
  * - Năm sinh, Lớp, Số điện thoại (không bắt buộc)
  */
 
@@ -77,8 +77,7 @@ const Register: React.FC = () => {
    */
   const validateForm = (): boolean => {
     // Kiểm tra các trường bắt buộc
-    if (!formData.name || !formData.email || !formData.password || !formData.school) {
-      setError('Vui lòng điền đầy đủ các trường bắt buộc');
+  if (!formData.name || !formData.email || !formData.password) {
       return false;
     }
 
@@ -131,7 +130,7 @@ const Register: React.FC = () => {
         // Chỉ gửi birthYear nếu có giá trị
         birthYear: formData.birthYear ? Number.parseInt(formData.birthYear, 10) : undefined,
         className: formData.className || undefined,
-        school: formData.school,
+        school: formData.school || undefined,
         phone: formData.phone || undefined,
       });
       
@@ -276,10 +275,9 @@ const Register: React.FC = () => {
                 />
               </Grid>
 
-              {/* Trường - Bắt buộc */}
+              {/* Trường - Không bắt buộc */}
               <Grid item xs={12} sm={6}>
                 <TextField
-                  required
                   fullWidth
                   id="school"
                   label="Trường"

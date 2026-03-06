@@ -16,6 +16,7 @@ interface QuestionRow {
   difficulty: number;
   grade: number | null;
   subject_id: number | null;
+  chapter: number | null;
   created_by: number | null;
   created_at: Date;
 }
@@ -26,7 +27,7 @@ interface AnswerRow {
   content: string;
   is_true: number; // MySQL boolean trả về 0 hoặc 1
   created_at: Date;
-}
+} 
 
 export class QuestionService {
   /**
@@ -50,10 +51,21 @@ export class QuestionService {
 
       for (const questionRow of questionRows) {
         const answers = await this.getAnswersByQuestionId(questionRow.id);
-        questionsWithAnswers.push({
+        const q = {
           ...this.mapRowToQuestion(questionRow),
           answers,
-        });
+        } as QuestionWithAnswers & { assignedCount?: number };
+        try {
+          const assignedRows = await query<{ count: number }[]>(
+            'SELECT COUNT(*) as count FROM exam_questions WHERE question_id = ?',
+            [questionRow.id]
+          );
+          q.assignedCount = assignedRows[0]?.count || 0;
+        } catch (e) {
+          console.error('Warning: unable to fetch assignedCount for question', questionRow.id, e);
+          q.assignedCount = 0;
+        }
+        questionsWithAnswers.push(q);
       }
 
       return questionsWithAnswers;
@@ -75,6 +87,7 @@ export class QuestionService {
       subjectId?: number | null;
       grade?: number | null;
       difficulty?: number | null;
+      chapter?: number | number[] | null;
     }
   ): Promise<{
     data: QuestionWithAnswers[];
@@ -111,6 +124,18 @@ export class QuestionService {
           params.push(filters.grade);
         }
 
+        if (filters.chapter !== undefined && filters.chapter !== null) {
+          if (Array.isArray(filters.chapter)) {
+            // chapter IN (?, ?, ...)
+            const placeholders = filters.chapter.map(() => '?').join(', ');
+            conditions.push(`chapter IN (${placeholders})`);
+            params.push(...filters.chapter);
+          } else {
+            conditions.push('chapter = ?');
+            params.push(filters.chapter);
+          }
+        }
+
         if (filters.difficulty !== undefined && filters.difficulty !== null) {
           conditions.push('difficulty = ?');
           params.push(filters.difficulty);
@@ -122,10 +147,59 @@ export class QuestionService {
       }
 
       // Đếm tổng số records
-      const countRows = await query<{ count: number }[]>(
-        `SELECT COUNT(*) as count FROM questions ${whereClause}`,
-        params
-      );
+      let countRows;
+      try {
+        countRows = await query<{ count: number }[]>(
+          `SELECT COUNT(*) as count FROM questions ${whereClause}`,
+          params
+        );
+      } catch (e: any) {
+        // Nếu DB chưa có cột chapter, bỏ qua filter chapter và thử lại
+        if (e && e.message && e.message.toLowerCase().includes('unknown column') && whereClause.includes('chapter')) {
+          // rebuild conditions without chapter
+          const conditionsWithoutChapter: string[] = [];
+          const paramsWithoutChapter: any[] = [];
+
+          // Re-evaluate filters but skip chapter
+          if (userId) {
+            conditionsWithoutChapter.push('created_by = ?');
+            paramsWithoutChapter.push(userId);
+          }
+          if (filters) {
+            if (filters.name && filters.name.trim()) {
+              conditionsWithoutChapter.push('content LIKE ?');
+              paramsWithoutChapter.push(`%${filters.name.trim()}%`);
+            }
+            if (filters.subjectId !== undefined && filters.subjectId !== null) {
+              conditionsWithoutChapter.push('subject_id = ?');
+              paramsWithoutChapter.push(filters.subjectId);
+            }
+            if (filters.grade !== undefined && filters.grade !== null) {
+              conditionsWithoutChapter.push('grade = ?');
+              paramsWithoutChapter.push(filters.grade);
+            }
+            if (filters.difficulty !== undefined && filters.difficulty !== null) {
+              conditionsWithoutChapter.push('difficulty = ?');
+              paramsWithoutChapter.push(filters.difficulty);
+            }
+          }
+
+          const whereClauseNoChapter = conditionsWithoutChapter.length > 0 ? 'WHERE ' + conditionsWithoutChapter.join(' AND ') : '';
+
+          countRows = await query<{ count: number }[]>(
+            `SELECT COUNT(*) as count FROM questions ${whereClauseNoChapter}`,
+            paramsWithoutChapter
+          );
+
+          // update whereClause and params to use for main query
+          whereClause = whereClauseNoChapter;
+          params.length = 0;
+          params.push(...paramsWithoutChapter);
+        } else {
+          throw e;
+        }
+      }
+
       const total = countRows[0]?.count || 0;
       const totalPages = Math.ceil(total / limit);
       const offset = (page - 1) * limit;
@@ -134,19 +208,39 @@ export class QuestionService {
       const offsetInt = Number.parseInt(offset.toString(), 10);
 
       // Lấy dữ liệu với pagination
-      const questionRows = await query<QuestionRow[]>(
-        `SELECT * FROM questions ${whereClause} ORDER BY created_at DESC LIMIT ${limitInt} OFFSET ${offsetInt}`,
-        params
-      );
+      let questionRows;
+      try {
+        questionRows = await query<QuestionRow[]>(
+          `SELECT * FROM questions ${whereClause} ORDER BY created_at DESC LIMIT ${limitInt} OFFSET ${offsetInt}`,
+          params
+        );
+      } catch (e: any) {
+        // Nếu lỗi vì cột chapter chưa tồn tại, đã xử lý ở trên (đã rebuild whereClause)
+        if (e && e.message && e.message.toLowerCase().includes('unknown column') && whereClause.includes('chapter')) {
+          throw e; // shouldn't reach here but rethrow if it does
+        }
+        throw e;
+      }
 
       const questionsWithAnswers: QuestionWithAnswers[] = [];
 
       for (const questionRow of questionRows) {
         const answers = await this.getAnswersByQuestionId(questionRow.id);
-        questionsWithAnswers.push({
+        const q = {
           ...this.mapRowToQuestion(questionRow),
           answers,
-        });
+        } as QuestionWithAnswers & { assignedCount?: number };
+        try {
+          const assignedRows = await query<{ count: number }[]>(
+            'SELECT COUNT(*) as count FROM exam_questions WHERE question_id = ?',
+            [questionRow.id]
+          );
+          q.assignedCount = assignedRows[0]?.count || 0;
+        } catch (e) {
+          console.error('Warning: unable to fetch assignedCount for question', questionRow.id, e);
+          q.assignedCount = 0;
+        }
+        questionsWithAnswers.push(q);
       }
 
       return {
@@ -183,10 +277,21 @@ export class QuestionService {
 
       const questionRow = results[0];
       const answers = await this.getAnswersByQuestionId(id);
+      let assignedCount = 0;
+      try {
+        const assignedRows = await query<{ count: number }[]>(
+          'SELECT COUNT(*) as count FROM exam_questions WHERE question_id = ?',
+          [id]
+        );
+        assignedCount = assignedRows[0]?.count || 0;
+      } catch (e) {
+        console.error('Warning: unable to fetch assignedCount for question', id, e);
+      }
 
       return {
         ...this.mapRowToQuestion(questionRow),
         answers,
+        assignedCount,
       };
     } catch (error) {
       console.error('Error finding question by id:', error);
@@ -229,12 +334,13 @@ export class QuestionService {
 
       // Insert câu hỏi
       const questionResult = await query<{ insertId: number }>(
-        'INSERT INTO questions (content, image, difficulty, grade, subject_id, created_by) VALUES (?, ?, ?, ?, ?, ?)',
+        'INSERT INTO questions (content, image, difficulty, grade, chapter, subject_id, created_by) VALUES (?, ?, ?, ?, ?, ?, ?)',
         [
           questionData.content.trim(),
           questionData.image?.trim() || null,
           questionData.difficulty,
           questionData.grade || null,
+          questionData.chapter || null,
           questionData.subjectId || null,
           userId || null, // Lưu userId của người tạo
         ]
@@ -288,6 +394,16 @@ export class QuestionService {
           throw new Error('Không tìm thấy câu hỏi hoặc bạn không có quyền chỉnh sửa');
         }
       }
+
+      // Nếu câu hỏi đã được thêm vào đề thi thì không cho chỉnh sửa
+      const assignedRows = await query<{ count: number }[]>(
+        'SELECT COUNT(*) as count FROM exam_questions WHERE question_id = ?',
+        [id]
+      );
+      const assignedCount = assignedRows[0]?.count || 0;
+      if (assignedCount > 0) {
+        throw new Error('Câu hỏi đã được thêm vào đề thi, không thể chỉnh sửa');
+      }
       
       // Xây dựng query động dựa trên các field có giá trị
       const updates: string[] = [];
@@ -314,6 +430,11 @@ export class QuestionService {
       if (questionData.grade !== undefined) {
         updates.push('grade = ?');
         values.push(questionData.grade || null);
+      }
+
+      if (questionData.chapter !== undefined) {
+        updates.push('chapter = ?');
+        values.push(questionData.chapter || null);
       }
 
       if (questionData.subjectId !== undefined) {
@@ -359,6 +480,16 @@ export class QuestionService {
           throw new Error('Không tìm thấy câu hỏi hoặc bạn không có quyền xóa');
         }
       }
+
+      // Nếu câu hỏi đã được thêm vào đề thi thì không cho xóa
+      const assignedRows = await query<{ count: number }[]>(
+        'SELECT COUNT(*) as count FROM exam_questions WHERE question_id = ?',
+        [id]
+      );
+      const assignedCount = assignedRows[0]?.count || 0;
+      if (assignedCount > 0) {
+        throw new Error('Câu hỏi đã được thêm vào đề thi, không thể xóa');
+      }
       
       let queryStr = 'DELETE FROM questions WHERE id = ?';
       const params: any[] = [id];
@@ -369,7 +500,6 @@ export class QuestionService {
       }
       
       const result = await query<{ affectedRows: number }>(queryStr, params);
-
       return result.affectedRows > 0;
     } catch (error) {
       console.error('Error deleting question:', error);
@@ -476,6 +606,7 @@ export class QuestionService {
       difficulty: row.difficulty,
       grade: row.grade || null,
       subjectId: row.subject_id || null,
+      chapter: row.chapter || null,
       createdBy: row.created_by || null,
       createdAt: row.created_at,
     };
