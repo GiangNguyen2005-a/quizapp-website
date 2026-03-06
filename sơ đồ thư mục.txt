@@ -1,0 +1,14 @@
+.
+└── xampp/
+    └── htdocs/
+        └── Sieunhangao/
+            ├── Chung/chứa giao diện của thanh công cụ (sidebar), kết nối csdl (config.php), trang chủ (index), ảnh đại diện/
+            │   ├── avartar.jpg
+            │   ├── config.php
+            │   └── ...
+            ├── QLBH
+            ├── QLChamCong
+            ├── QLDanhGia
+            ├── ...
+            └── sơ đồ thư mục.txt
+

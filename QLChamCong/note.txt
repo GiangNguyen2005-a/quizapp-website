@@ -1,0 +1,7 @@
+sidebar
+    đã sửa thẻ <head>: sidebar.php --> relink.php
+
+file js
+    đã đổi tên phù hợp với csdl chung
+        maNV --> MaNV
+        ...

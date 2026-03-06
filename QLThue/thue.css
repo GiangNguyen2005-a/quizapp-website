@@ -1,0 +1,349 @@
+/* sửa */
+/* RESET & BASE */
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+html, body {
+  height: 100%;
+  background-color: #f3f6fc;
+}
+.container {
+  display: flex;
+  height: 100vh;
+  overflow: hidden;
+}
+
+/* MAIN CONTENT */
+/* sửa */
+/* Update to wrapper styling */
+.wrapper {
+  width: 100%;
+  max-width: 900px;
+  text-align: center;
+  margin: 0 auto;
+  padding: 20px 0;
+}
+
+/* sửa */
+
+/* MÀU PASTEL */
+.menu-item.blue {
+  background-color: #D0E8FF;
+  color: #1A237E;
+}
+.menu-item.yellow {
+  background-color: #FFF9C4;
+  color: #795548;
+}
+.menu-item.green {
+  background-color: #C8E6C9;
+  color: #1B5E20;
+}
+.menu-item.red {
+  background-color: #FFCDD2;
+  color: #B71C1C;
+}
+.menu-item.purple {
+  background-color: #E1BEE7;
+  color: #4A148C;
+}
+
+/* FORM NHẬP THUẾ (CHIA HAI CỘT) */
+.tax-form {
+  display: flex;
+  gap: 24px;
+}
+.tax-form .form-left,
+.tax-form .form-right {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+/* FORM KHÁC: DẠNG MỘT CỘT */
+.declaration-form,
+.confirm-form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+/* INPUT */
+.form-group {
+  display: flex;
+  flex-direction: column;
+}
+.form-group label {
+  font-weight: 600;
+  margin-bottom: 6px;
+  font-size: 14px;
+}
+.form-group input,
+.form-group select {
+  padding: 10px;
+  border-radius: 6px;
+  border: 1px solid #ccc;
+  font-size: 14px;
+}
+input[type="date"],
+input[type="month"] {
+  text-align: center;
+}
+
+/* BUTTONS */
+button.submit-btn,
+button.calculate-btn {
+  padding: 12px 20px;
+  margin-top: 10px;
+  margin-right: 10px;
+  border: none;
+  border-radius: 8px;
+  font-weight: 600;
+  background-color: #2196f3;
+  color: white;
+  cursor: pointer;
+  transition: background-color 0.3s;
+}
+button:hover {
+  background-color: #1976d2;
+}
+
+/* KẾT QUẢ HIỂN THỊ */
+.result {
+  margin-top: 20px;
+  font-size: 16px;
+  background-color: #e3f2fd;
+  color: #0d47a1;
+  padding: 12px 16px;
+  border-radius: 8px;
+  font-weight: 500;
+  text-align: center;
+}
+
+/* TRA CỨU THUẾ */
+.search-form {
+  margin-bottom: 20px;
+  display: flex;
+  gap: 12px;
+}
+.search-form input[type="text"] {
+  flex: 1;
+  padding: 10px;
+  font-size: 14px;
+  border-radius: 6px;
+  border: 1px solid #ccc;
+}
+.search-form button {
+  background-color: #2196f3;
+  color: white;
+  border: none;
+  padding: 10px 16px;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: background-color 0.3s;
+}
+.search-form button:hover {
+  background-color: #1976d2;
+}
+.result-section {
+  background-color: #fff;
+  padding: 16px;
+  border-radius: 8px;
+  box-shadow: 0 4px 12px rgba(0,0,0,0.05);
+}
+.result-section p {
+  font-size: 14px;
+  margin-bottom: 6px;
+}
+
+/* RESPONSIVE */
+@media (max-width: 768px) {
+  .tax-form,
+  .declaration-form,
+  .confirm-form {
+    flex-direction: column;
+  }
+  .menu-row {
+    justify-content: center;
+  }
+}
+
+/* FORM TẠO TỜ KHAI (GIAO DIỆN ĐẸP) */
+.form-wrapper {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+  padding: 40px 0;
+}
+.form-wrapper h2 {
+  font-size: 28px;
+  margin-bottom: 20px;
+  color: #333;
+}
+.form-container {
+  background-color: white;
+  padding: 30px 40px;
+  border-radius: 12px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.08);
+  max-width: 600px;
+  width: 100%;
+}
+.form-container .form-group {
+  margin-bottom: 16px;
+  display: flex;
+  flex-direction: column;
+}
+.form-container label {
+  font-weight: 600;
+  margin-bottom: 6px;
+  font-size: 14px;
+}
+.form-container input {
+  padding: 10px;
+  border-radius: 6px;
+  border: 1px solid #ccc;
+  font-size: 14px;
+}
+.form-container .submit-btn {
+  background-color: #2196f3;
+  color: white;
+  padding: 12px 20px;
+  font-weight: 600;
+  border: none;
+  border-radius: 8px;
+  cursor: pointer;
+  margin-top: 10px;
+  width: 100%;
+}
+.form-container .submit-btn:hover {
+  background-color: #1976d2;
+}
+.employee-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-bottom: 20px;
+}
+.employee-table th,
+.employee-table td {
+  border: 1px solid #ccc;
+  padding: 10px;
+  text-align: center;
+}
+.employee-table th {
+  background-color: #f3f6fc;
+  font-weight: bold;
+}
+.select-btn {
+  background-color: #2196f3;
+  color: white;
+  border: none;
+  padding: 6px 12px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.select-btn:hover {
+  background-color: #1976d2;
+}
+.employee-card-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 20px;
+  justify-content: center;
+  margin-bottom: 20px;
+}
+
+.employee-card {
+  background-color: white;
+  border-radius: 12px;
+  box-shadow: 0 4px 12px rgba(0,0,0,0.08);
+  padding: 20px;
+  width: 260px;
+  text-align: center;
+  transition: transform 0.3s ease;
+}
+.employee-card:hover {
+  transform: translateY(-5px);
+}
+.employee-card h3 {
+  font-size: 18px;
+  margin-bottom: 8px;
+}
+.employee-card p {
+  font-size: 14px;
+  margin-bottom: 6px;
+}
+.employee-card .select-btn {
+  background-color: #2196f3;
+  color: white;
+  border: none;
+  padding: 8px 16px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.employee-card .select-btn:hover {
+  background-color: #1976d2;
+}
+
+/* thêm */
+/* Navigation */
+.top-nav {
+  background: #fff;
+  border-bottom: 1px solid #e0e0e0;
+  padding: 0;
+  margin-bottom: 25px;
+  box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+}
+
+.nav-links {
+  width: 100%;
+  padding: 0;
+  display: flex;
+}
+
+.nav-links a {
+  padding: 15px 30px;
+  color: #555;
+  text-decoration: none;
+  border-bottom: 3px solid transparent;
+  transition: all 0.2s;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.nav-links a:hover {
+  color: #007bff;
+  background: #f8f9fa;
+  border-bottom-color: #007bff;
+}
+
+.nav-links a.active {
+  color: #007bff;
+  background: #f8f9fa;
+  border-bottom-color: #007bff;
+  font-weight: 500;
+}
+
+.nav-links i {
+  font-size: 16px;
+}
+/* Căn giữa avatar trong sidebar cho chức năng thuế */
+.sidebar .profile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+.sidebar .profile img.profile-img {
+  margin: 0 auto;
+  display: block;
+}
+.sidebar .profile h5 {
+  margin-top: 8px;
+  text-align: center;
+}
