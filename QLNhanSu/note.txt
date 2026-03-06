@@ -1,7 +1,0 @@
-index.html --> index.php
-    đã sửa thẻ <body>: relink.php --> sidebar.php
-
-config.php
-    đã xóa: header('Content-Type: application/json');
-
-chức năng: hoạt động bình thường
